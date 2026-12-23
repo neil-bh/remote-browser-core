@@ -20,6 +20,13 @@ RBV Browser, and allow access only while you need it.
 - **The journey log.** The app records tabs, sites, sign-ins and downloads on the laptop, marked as yours or
   the agent's.
 
+## Updates of the app
+
+The app reads this repository's `releases/latest.json` (a request to GitHub shortly after start and every six
+hours) and, when you press *Update*, downloads the build it names, only from this repository's releases, and
+checks size and SHA-256. Builds are unsigned: the check is only as trustworthy as the repository. To switch it
+off, build with `updateManifestURL` and `updateAssetPrefix` empty.
+
 ## Limits to know about
 
 - Without RBV Control (a plain `ssh -R` to a debug browser) there is **no gate, no prompt and no log**.

@@ -29,7 +29,8 @@ Command line: `-tray`, `-connect`, `-disconnect`, `-open <url>`, `-shot out.png`
 ## Updates
 The app asks your server which build it keeps (`rbv client info`), and *Update* fetches it over SSH
 (`rbv client get`), checks size and SHA-256, swaps it in and restarts. A build can also name a release manifest
-(below), which is then asked too.
+(below; by default this repository's `releases/latest.json`), which is then asked too. The newer of the two is
+offered. While no manifest is published there (HTTP 404) the app uses the server alone, without complaint.
 
 ## Building
 Needs Go, Node and `wails3` (on `PATH`, or `WAILS3=/path/to/wails3`):
@@ -49,7 +50,7 @@ Embedded at build time. Replace it (and the `emblem-*.png` pictures) to make you
 | `startMenuFolder` | Start menu folder for the shortcut | none |
 | `appID` | Add/Remove Programs key | `RBVControl` |
 | `instanceID` | single-instance lock name and Windows manifest identity | `io.github.neil-bh.rbv-control` |
-| `updateManifestURL`, `updateAssetPrefix` | a `latest.json` (`app`, `version`, `url`, `sha256`, `size`), and what every download URL must start with; both needed | none |
+| `updateManifestURL`, `updateAssetPrefix` | a `latest.json` (`app`, `version`, `url`, `sha256`, `size`), and what every download URL must start with; both needed, both empty switches it off | this repository's releases |
 | `defaultServerAddress` | pre-filled server address | none |
 | `reportURL`, `reportHeaders` | https address told `{app, version, path, installed}` after start and every 6 hours | none (nothing is sent) |
 

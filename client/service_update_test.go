@@ -5,11 +5,15 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 
+	buildcfg "rbvcontrol/build"
 	"rbvcontrol/internal/rbv"
 )
 
@@ -93,5 +97,43 @@ func TestPickRelease(t *testing.T) {
 	}
 	if _, _, _, err := pickRelease(gh, down, srv(""), down); err == nil {
 		t.Error("both down taken as an answer")
+	}
+}
+
+// A release manifest that does not exist (404) quietly leaves the server as the source: no error.
+func TestCheckWithNothingPublished(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("shell scripts")
+	}
+	page := httptest.NewServer(http.NotFoundHandler())
+	defer page.Close()
+	defer func(u, p string) { latestURL, assetPrefix = u, p }(latestURL, assetPrefix)
+	latestURL, assetPrefix = page.URL+"/latest.json", page.URL+"/"
+
+	ssh := filepath.Join(t.TempDir(), "ssh")
+	answer := fmt.Sprintf(`{"version":"0.12.0","sha256":"%s","size":10,"builtAt":"x"}`, strings.Repeat("a", 64))
+	_ = os.WriteFile(ssh, []byte("#!/bin/sh\necho '"+answer+"'\n"), 0o755)
+	s := newTestService(t, ssh, 1)
+	s.SetVersion("0.11.0")
+	if st := s.CheckUpdate(); st.Error != "" || !st.Newer || st.Source != "the server" {
+		t.Fatalf("check: %+v", st)
+	}
+}
+
+// The update settings come in pairs, and a committed releases/latest.json must be one this build would accept.
+func TestCommittedManifest(t *testing.T) {
+	c := buildcfg.Current
+	if (c.UpdateManifestURL == "") != (c.UpdateAssetPrefix == "") {
+		t.Fatal("brand.json: set both updateManifestURL and updateAssetPrefix, or neither")
+	}
+	data, err := os.ReadFile(filepath.Join("..", "releases", "latest.json"))
+	if errors.Is(err, os.ErrNotExist) || c.UpdateAssetPrefix == "" {
+		t.Skip("no release manifest to check")
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := rbv.ParseLatest(data, c.UpdateAssetPrefix); err != nil {
+		t.Fatal(err)
 	}
 }

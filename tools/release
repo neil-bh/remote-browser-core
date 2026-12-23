@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+# release: prepare a public release of RBV Control from the version in VERSION. It publishes nothing: it builds,
+# writes releases/latest.json and prints the commands to run.
+#   tools/release             check, build, write the manifest and the release assets
+#   tools/release --dry-run   check, then show what would happen (no build, nothing written)
+# Needs what tools/check needs (go on PATH or GO_BIN), and wails3 (on PATH or WAILS3=/path/to/wails3).
+# The download address comes from client/build/brand.json, so a fork releases to its own repository.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+die() { echo "release: $*" >&2; exit 1; }
+
+dry=0
+case "${1:-}" in "") ;; --dry-run) dry=1 ;; *) die "usage: tools/release [--dry-run]" ;; esac
+[[ -n "${GO_BIN:-}" ]] && export PATH="$GO_BIN:$PATH"
+
+VERSION="$(tr -d '[:space:]' < VERSION)"
+[[ "$VERSION" =~ ^[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}$ ]] || die "VERSION must be x.y.z (the app accepts nothing else), not '$VERSION'"
+prefix="$(node -p 'require("./client/build/brand.json").updateAssetPrefix || ""')"
+[[ "$prefix" =~ ^https://github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/releases/download/$ ]] ||
+  die "brand.json's updateAssetPrefix must be https://github.com/<owner>/<repo>/releases/download/"
+repo="${BASH_REMATCH[1]}"
+tag="v$VERSION"
+name="RBVControl-$VERSION.exe"
+assets="client/build/release/github-$VERSION" # ignored by git
+sha="$(git rev-parse HEAD)"
+
+if [[ -n "$(git status --porcelain -- . ':!releases/latest.json')" ]]; then
+  (( dry )) || die "commit or remove the uncommitted changes first: a release is built from a commit"
+  echo "release: note: there are uncommitted changes; a real run would refuse"
+fi
+git merge-base --is-ancestor "$sha" origin/main 2>/dev/null ||
+  echo "release: WARNING: $sha is not on origin/main: merge it before publishing"
+
+log="$(mktemp)"
+trap 'rm -f "$log"' EXIT
+tools/check --full | tee "$log"
+! grep -q 'end-to-end skipped' "$log" || die "the end-to-end run was skipped: a release needs it (bash server/install.sh)"
+
+if (( dry )); then
+  echo
+  echo "dry run: no build. A real run writes releases/latest.json and, in $assets/:"
+  echo "  $name  THIRD_PARTY_NOTICES.md  LICENSE  notes.md"
+else
+  VERSION="$VERSION" bash client/scripts/build-windows.sh
+  rm -rf "$assets"
+  mkdir -p "$assets" releases
+  cp client/build/RBVControl.exe "$assets/$name"
+  cp THIRD_PARTY_NOTICES.md LICENSE "$assets/"
+  sum="$(sha256sum "$assets/$name" | cut -d' ' -f1)"
+  size="$(stat -c %s "$assets/$name")"
+  node -e '
+const fs = require("fs");
+const [version, url, sha256, size, notes] = process.argv.slice(1);
+const e = JSON.parse(fs.readFileSync("client/CHANGELOG.json", "utf8")).entries[0];
+const latest = { app: "rbv-control", version, url, sha256, size: Number(size), notes_title: e.title };
+fs.writeFileSync("releases/latest.json", JSON.stringify(latest, null, 2) + "\n");
+fs.writeFileSync(notes, [e.title, "", ...e.notes.map((n) => "- " + n), "",
+  "This build is **unsigned**: Windows SmartScreen or antivirus software may warn about it.",
+  "SHA-256 of the exe: `" + sha256 + "`", ""].join("\n"));
+' "$VERSION" "$prefix$tag/$name" "$sum" "$size" "$assets/notes.md"
+  # the app's own parser has the last word
+  (cd client && CGO_ENABLED=0 go test -tags purego -count=1 -run 'TestCommittedManifest' .)
+  echo
+  echo "built $assets/$name: $size bytes, sha256 $sum"
+  echo "releases/latest.json:"
+  cat releases/latest.json
+fi
+
+cat <<CMDS
+
+Nothing has been published. Run these, in this order (the manifest goes last: installed apps act on it):
+
+  git tag -a $tag $sha -m "RBV $VERSION"
+  git push origin $tag
+  gh release create $tag --repo $repo --verify-tag --title "RBV $VERSION" --notes-file $assets/notes.md \\
+    $assets/$name $assets/THIRD_PARTY_NOTICES.md $assets/LICENSE
+  git switch -c release-$tag
+  git add releases/latest.json
+  git commit -m "Release $VERSION: update manifest"
+  git push -u origin release-$tag
+  gh pr create --repo $repo --fill
+CMDS

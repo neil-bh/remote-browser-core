@@ -1,0 +1,138 @@
+#!/usr/bin/env node
+// Writes THIRD_PARTY_NOTICES.md: everything of other people's that ends up in RBVControl.exe or in the server install.
+//   tools/notices            regenerate the file
+//   tools/notices --check    fail if the file is stale (tools/check runs this)
+// Needs go on PATH (modules are downloaded if missing) and server/node_modules. Licence texts are read from the Go
+// module cache and node_modules; texts neither holds are kept in tools/notices-texts/. No paths, dates or toolchain
+// versions are written, so the output is the same on every machine.
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const { execFileSync } = require('child_process');
+
+const root = path.resolve(__dirname, '..');
+const out = path.join(root, 'THIRD_PARTY_NOTICES.md');
+const die = (m) => { console.error('notices: ' + m); process.exit(1); };
+const read = (f) => fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n').replace(/[ \t]+$/gm, '').trim();
+const kept = (name) => read(path.join(__dirname, 'notices-texts', name));
+
+// Each Go module in the exe: its licence, checked by hand. A module not listed here fails until somebody has read it.
+const MODULES = {
+  'github.com/go-ole/go-ole': { spdx: 'MIT', url: 'https://github.com/go-ole/go-ole' },
+  'github.com/wailsapp/wails/v3': { spdx: 'MIT', url: 'https://github.com/wailsapp/wails' },
+  'golang.org/x/sys': { spdx: 'BSD-3-Clause', url: 'https://go.googlesource.com/sys' },
+};
+// Wails carries other people's code inside it. The list below was made by reading this version.
+const REVIEWED_WAILS = 'v3.1.0';
+
+// --- Go modules actually linked into the Windows exe (go.mod also names modules used only on other systems)
+let list;
+try {
+  list = execFileSync('go', ['list', '-deps', '-f', '{{with .Module}}{{if not .Main}}{{.Path}}\t{{.Version}}\t{{.Dir}}{{end}}{{end}}', '.'],
+    { cwd: path.join(root, 'client'), env: { ...process.env, GOOS: 'windows', GOARCH: 'amd64', CGO_ENABLED: '0', GOWORK: 'off' }, encoding: 'utf8' });
+} catch (e) { die('go list failed: ' + e.message); }
+const mods = [...new Set(list.split('\n').filter(Boolean))].sort().map((l) => {
+  const [name, version, dir] = l.split('\t');
+  if (!MODULES[name]) die(`new Go module ${name}: read its licence, then add it to MODULES in tools/notices`);
+  if (!dir) die(`${name} is not in the module cache (go mod download)`);
+  const files = fs.readdirSync(dir).filter((f) => /^(licen[sc]e|copying|notice|patents)/i.test(f)).sort();
+  if (!files.some((f) => /^(licen[sc]e|copying)/i.test(f))) die(`no licence file in ${name}`);
+  return { name, version, dir, ...MODULES[name], texts: files.map((f) => [f, read(path.join(dir, f))]) };
+});
+const wails = mods.find((m) => m.name === 'github.com/wailsapp/wails/v3');
+if (!wails) die('Wails is not among the linked modules');
+if (wails.version !== REVIEWED_WAILS) {
+  die(`Wails is now ${wails.version}: check what it carries inside (tools/notices, "inside Wails"), then set REVIEWED_WAILS`);
+}
+
+// --- code inside Wails with its own notice
+const inWails = (f) => read(path.join(wails.dir, f));
+// the notice in a source file, from `from` to `to`, without comment marks
+const block = (f, from, to) => {
+  const t = inWails(f);
+  const a = t.indexOf(from);
+  const b = t.indexOf(to, a);
+  if (a < 0 || b < 0) die(`the notice in Wails ${f} is not where it was`);
+  return t.slice(a, b + to.length).replace(/^\/\/ ?/gm, '').trim();
+};
+const src = 'internal/runtime/desktop/@wailsio/runtime/src/';
+const embedded = [
+  ['go-common-file-dialog (Harry Phillips)', 'MIT', 'https://github.com/harry1453/go-common-file-dialog',
+    inWails('internal/go-common-file-dialog/LICENSE')],
+  ['WebView2 loader (from OpenWebView2Loader)', 'ISC', 'https://github.com/jchv/OpenWebView2Loader',
+    inWails('internal/webview2/webviewloader/LICENSE')],
+  ['go-webview2 (WebView2 bindings)', 'MIT', 'https://github.com/jchv/go-webview2', kept('go-webview2.LICENSE')],
+  ['ringqueue', 'MIT', 'https://github.com/erikdubbelboer/ringqueue',
+    block('internal/assetserver/ringqueue.go', 'The MIT License', 'SOFTWARE.')],
+  ['W32', 'BSD-3-Clause', 'https://github.com/AllenDang/w32', kept('w32.LICENSE')],
+  ['Winc', 'MIT', 'https://github.com/tadvi/winc', kept('winc.LICENSE')],
+  ['clipboard', 'BSD-3-Clause', 'https://github.com/atotto/clipboard', kept('atotto-clipboard.LICENSE')],
+  ['zenity (constants)', 'MIT', 'https://github.com/ncruces/zenity', kept('zenity.LICENSE')],
+  ['Nano ID (in the JavaScript runtime)', 'MIT', 'https://github.com/ai/nanoid',
+    block(src + 'nanoid.ts', 'The MIT License', 'SOFTWARE.')],
+  ['is-callable (in the JavaScript runtime)', 'MIT', 'https://github.com/inspect-js/is-callable',
+    block(src + 'callable.ts', 'The MIT License', 'SOFTWARE.')],
+  ['htmx load detection (in the JavaScript runtime)', 'BSD-2-Clause', 'https://github.com/bigskysoftware/htmx',
+    block(src + 'utils.ts', 'BSD 2-Clause License', 'SUCH DAMAGE.')],
+  ['Oxc runtime helpers (in the JavaScript runtime)', 'MIT', 'https://github.com/oxc-project/oxc', kept('oxc.LICENSE')],
+  ['Babel helpers (in the JavaScript runtime)', 'MIT', 'https://github.com/babel/babel', kept('babel.LICENSE')],
+];
+
+// --- the server: every package npm installs for running it
+const server = path.join(root, 'server');
+const lock = JSON.parse(fs.readFileSync(path.join(server, 'package-lock.json'), 'utf8'));
+const ALLOWED = new Set(['MIT', 'ISC', 'BSD-2-Clause', 'BSD-3-Clause', 'Apache-2.0', '0BSD']);
+const npm = Object.keys(lock.packages).filter((k) => k && !lock.packages[k].dev).sort().map((k) => {
+  const p = lock.packages[k];
+  const name = k.split('node_modules/').pop();
+  const dir = path.join(server, k);
+  if (!fs.existsSync(dir)) die(`${name} is not installed (bash server/install.sh)`);
+  if (!ALLOWED.has(p.license)) die(`${name}: licence "${p.license || 'unknown'}" needs a decision before it ships`);
+  const files = fs.readdirSync(dir).filter((f) => /^(licen[sc]e|copying|notice)/i.test(f)).sort();
+  if (!files.length) die(`no licence file in ${name}`);
+  return { name, key: k, version: p.version, spdx: p.license, url: `https://www.npmjs.com/package/${name}/v/${p.version}`,
+    texts: files.map((f) => [f, read(path.join(dir, f))]) };
+});
+
+// --- write
+const fence = (t) => '````text\n' + t + '\n````';
+const md = [];
+md.push('# Third-party notices', '',
+  'Generated by `tools/notices`: do not edit by hand.', '',
+  'RBV itself is MIT licensed (see `LICENSE`). This file covers what other people wrote that ends up in',
+  '`RBVControl.exe` or is installed with the server half.', '',
+  'Not redistributed by this project: the Chromium that `server/install.sh` downloads through Playwright, and the',
+  'browser and Microsoft Edge WebView2 runtime already on your computer. They come under their own terms.', '',
+  '## Summary', '', '| Component | Version | Licence | Part | Source |', '|---|---|---|---|---|');
+const row = (c, v, l, p, u) => md.push(`| ${c} | ${v} | ${l} | ${p} | ${u} |`);
+row('Go standard library and runtime', 'of the toolchain that built it', 'BSD-3-Clause', 'app', 'https://go.dev');
+for (const m of mods) row(m.name, m.version, m.spdx, 'app', m.url);
+for (const [n, l, u] of embedded) row(n, `as in Wails ${wails.version}`, l, 'app (inside Wails)', u);
+for (const p of npm) row(p.name, p.version, p.spdx, 'server', p.url);
+
+md.push('', '## Licence texts', '', '### Go standard library and runtime', '',
+  fence(kept('go.LICENSE')), '', fence(kept('go.PATENTS')));
+for (const m of mods) {
+  md.push('', `### ${m.name} ${m.version}`);
+  for (const [, t] of m.texts) md.push('', fence(t));
+}
+for (const [n, , , t] of embedded) md.push('', `### ${n}`, '', fence(t));
+for (const p of npm) {
+  md.push('', `### ${p.name} ${p.version}`);
+  for (const [, t] of p.texts) md.push('', fence(t));
+  if (fs.existsSync(path.join(server, p.key, 'ThirdPartyNotices.txt'))) {
+    md.push('', 'The package bundles further components; their notices are in its `ThirdPartyNotices.txt`, installed',
+      `with it in \`server/${p.key}/\`.`);
+  }
+}
+const text = md.join('\n') + '\n';
+
+if (process.argv[2] === '--check') {
+  if (!fs.existsSync(out) || fs.readFileSync(out, 'utf8') !== text) die('THIRD_PARTY_NOTICES.md is stale: run tools/notices');
+  console.log('notices: up to date');
+} else if (process.argv[2]) {
+  die('usage: tools/notices [--check]');
+} else {
+  fs.writeFileSync(out, text);
+  console.log(`notices: wrote THIRD_PARTY_NOTICES.md (${mods.length} Go modules, ${embedded.length} inside Wails, ${npm.length} npm)`);
+}
