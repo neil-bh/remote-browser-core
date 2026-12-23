@@ -3,9 +3,24 @@
 The laptop starts the link: the server cannot reach into the laptop, so the laptop runs `ssh -R 9222` to the
 server and a browser with its debugging port open. RBV Control does both and asks you before the agent gets in.
 
+## The picture, with the ports
+
+```
+ Laptop (Windows)                                    Server (Linux)
+ +-----------------------------------+              +--------------------------------+
+ | RBV Browser (Edge or Chrome,      |              | agent --> rbv (server/)        |
+ |   own profile, debug port 9222)   |              |             |                  |
+ |          ^                        |   ssh -R     |             v                  |
+ | RBV Control (client/):            | <----------- |       localhost:9222           |
+ |   tray app, relay and             |              |                                |
+ |   permission gate                 |              | headless Chromium              |
+ +-----------------------------------+              |   (rbv render, rbv fetch)      |
+                                                    +--------------------------------+
+```
+
 ## With RBV Control (recommended)
 1. Install the server half (`bash server/install.sh` on the server), then build the app there:
-   `bash client/scripts/build-windows.sh` (needs Go, Node.js and `wails3`; see the README).
+   `bash client/scripts/build-windows.sh` (needs Go, Node.js and `wails3`; see [building.md](building.md)).
 2. Copy the build to the laptop, for example from a laptop terminal (adjust the path to your clone):
    `scp user@your-server:rbv/client/build/RBVControl.exe .`
 3. Run it. It installs itself for your user and lives in the notification area. The build is unsigned, so
