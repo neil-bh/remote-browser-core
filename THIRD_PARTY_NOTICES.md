@@ -29,7 +29,7 @@ browser and Microsoft Edge WebView2 runtime already on your computer. They come 
 | htmx load detection (in the JavaScript runtime) | as in Wails v3.1.0 | BSD-2-Clause | app (inside Wails) | https://github.com/bigskysoftware/htmx |
 | Oxc runtime helpers (in the JavaScript runtime) | as in Wails v3.1.0 | MIT | app (inside Wails) | https://github.com/oxc-project/oxc |
 | Babel helpers (in the JavaScript runtime) | as in Wails v3.1.0 | MIT | app (inside Wails) | https://github.com/babel/babel |
-| playwright-core | 1.49.1 | Apache-2.0 | server | https://www.npmjs.com/package/playwright-core/v/1.49.1 |
+| playwright-core | 1.66.1 | Apache-2.0 | server | https://www.npmjs.com/package/playwright-core/v/1.66.1 |
 
 ## Licence texts
 
@@ -546,7 +546,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ````
 
-### playwright-core 1.49.1
+### playwright-core 1.66.1
 
 ````text
 Apache License

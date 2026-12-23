@@ -17,7 +17,7 @@ fails=0
 
 if (( ! check_only )); then
   echo "Installing rbv $(cat "$ROOT/VERSION")…"
-  command -v node >/dev/null || { echo "node is required (18 or newer)"; exit 1; }
+  command -v node >/dev/null || { echo "node is required (20 or newer)"; exit 1; }
   (cd "$HERE" && npm ci --no-audit --no-fund --loglevel=error) || exit 1
   node -e "process.exit(require('$HERE/lib/_chromium').findChromium() ? 0 : 1)" >/dev/null 2>&1 || (cd "$HERE" && npx --no-install playwright-core install chromium) || exit 1
   mkdir -p "$BIN" && ln -sfn "$HERE/bin/rbv" "$BIN/rbv"
@@ -26,7 +26,7 @@ fi
 
 echo "rbv $(cat "$ROOT/VERSION" 2>/dev/null) — server check"
 v=$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)
-(( v >= 18 )) && ok "node $(node -v)" || bad "node 18+ needed (found: ${v})"
+(( v >= 20 )) && ok "node $(node -v)" || bad "node 20+ needed (found: ${v})"
 [[ -d "$HERE/node_modules/playwright-core" ]] && ok "playwright-core installed" || bad "node deps missing: bash server/install.sh"
 c=$(node -e "console.log(require('$HERE/lib/_chromium').findChromium())" 2>/dev/null) && [[ -x "$c" ]] \
   && ok "Chromium for headless renders: $c" || bad "no Chromium: (cd server && npx playwright-core install chromium)"
