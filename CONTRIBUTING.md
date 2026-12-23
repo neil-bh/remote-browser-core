@@ -15,6 +15,30 @@ Some client tests run the real `rbv` of the server half. They look in `RBV_SERVE
 default `../server`, a relative value counts from `client/`) and are skipped, with a message, if it is not there.
 `tools/check` passes it, so you only set it when `client/` has been copied away from `server/`.
 
+## Third-party notices
+
+`THIRD_PARTY_NOTICES.md` is generated: after changing a dependency run `tools/notices` and commit the result.
+`tools/check` fails while it is stale. A new Go module, a new Wails version or an npm licence outside the usual
+permissive ones stops the script until somebody has read the licence and recorded it there. No GPL, AGPL or
+unlicensed code.
+
+## Cutting a release
+
+For the maintainer. Builds are **unsigned**.
+
+1. Through a pull request: bump `VERSION`, add the matching newest entry to `client/CHANGELOG.json` (and bump
+   the version in `server/package.json` and its lock file), and merge.
+2. On an up-to-date, clean `main`: `tools/release`. It runs `tools/check --full`, builds the exe (`WAILS3` and
+   `GO_BIN` name the tools if they are not on `PATH`), writes `releases/latest.json` and collects the release
+   assets (exe, notices, licence) with release notes. `tools/release --dry-run` runs the checks and prints the
+   commands without building or writing.
+3. Run the commands it prints, in order: tag, GitHub release with the assets, then the pull request for
+   `releases/latest.json`. The manifest goes last, because installed apps offer the update as soon as it is on
+   `main`, and the download must exist by then.
+
+To withdraw a release, put the previous manifest back. Apps do not downgrade, so publish the fix as a higher
+version.
+
 ## The contract
 
 Users, agents and plugins rely on these. Do not break them without discussing it first:
