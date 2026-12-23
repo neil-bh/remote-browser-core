@@ -1,0 +1,16 @@
+{
+  "name": "rbv",
+  "version": "0.1.0",
+  "description": "rbv, the server half of Remote Browser View: lets an AI coding agent see and drive the user's browser.",
+  "license": "MIT",
+  "bin": {
+    "rbv": "bin/rbv"
+  },
+  "scripts": {
+    "smoke": "node lib/shoot.js --url https://example.com --out out/smoke.png && echo OK",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "playwright-core": "1.49.1"
+  }
+}

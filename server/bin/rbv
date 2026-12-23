@@ -1,0 +1,212 @@
+#!/usr/bin/env bash
+# rbv — Remote Browser View, the server half. Lets an AI coding agent see and drive the user's browser
+# (via RBV Control on the laptop) over SSH+CDP, and headless-render any URL. See ../README.md.
+set -euo pipefail
+SELF="$(readlink -f "$0")"
+DIR="$(cd "$(dirname "$SELF")/.." && pwd)"
+
+# ---- config: plain KEY=VALUE lines, parsed and never sourced; a variable already in the environment wins ----
+load_config() {
+  local file="${HOME:-}/.config/rbv/config" line key val
+  [[ -f "$file" && -r "$file" ]] || return 0
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    line="${line%$'\r'}"
+    [[ "$line" =~ ^[[:space:]]*([A-Z_]+)[[:space:]]*=[[:space:]]*(.*)$ ]] || continue
+    key="${BASH_REMATCH[1]}"; val="${BASH_REMATCH[2]}"
+    val="${val%"${val##*[![:space:]]}"}"
+    if [[ "$val" =~ ^\"(.*)\"$ || "$val" =~ ^\'(.*)\'$ ]]; then val="${BASH_REMATCH[1]}"; fi
+    case "$key" in
+      RBV_SERVER_HINT|RBV_USER_NAME|RBV_AGENT_NAME)
+        [[ -n "${!key+x}" ]] || export "$key=$val" ;;
+    esac
+  done < "$file"
+}
+load_config
+export RBV_SERVER_HINT="${RBV_SERVER_HINT:-user@your-server}"
+export RBV_USER_NAME="${RBV_USER_NAME:-the user}"
+export RBV_AGENT_NAME="${RBV_AGENT_NAME:-Agent}"
+PORT="${RBV_PORT:-9222}"
+PLUGIN_DIR="${RBV_PLUGIN_DIR:-${HOME:-}/.config/rbv/plugins}"
+
+# ---- plugins: `rbv foo` runs the executable rbv-foo from the plugin dir, else from PATH ----
+BUILTINS=" render fetch client pages shot goto click eval reload size clear unmark save journey connect status version doctor tunnel daemon setup help "
+valid_name() { local LC_ALL=C; [[ "$1" =~ ^[a-z][a-z0-9-]*$ ]]; }
+find_plugin() {
+  valid_name "$1" || return 1
+  if [[ -f "$PLUGIN_DIR/rbv-$1" && -x "$PLUGIN_DIR/rbv-$1" ]]; then echo "$PLUGIN_DIR/rbv-$1"; return 0; fi
+  type -P "rbv-$1"
+}
+list_plugins() {
+  local d f n dirs
+  IFS=: read -r -a dirs <<<"$PATH"
+  for d in "$PLUGIN_DIR" "${dirs[@]}"; do
+    for f in "${d:-.}"/rbv-*; do
+      n="${f##*/rbv-}"
+      if [[ -f "$f" && -x "$f" && "$BUILTINS" != *" $n "* ]] && valid_name "$n"; then echo "$n"; fi
+    done
+  done | sort -u
+}
+
+cmd="${1:-help}"; shift || true
+case "$cmd" in
+  # ---- headless render (no remote browser needed) ----
+  render)   # rbv render <url> [out.png] [extra shoot.js flags]
+    url="${1:?usage: rbv render <url> [out] [--w --h --dsf --full --wait --insecure]}"; shift || true
+    out="$DIR/out/shot.png"
+    if [[ "${1:-}" && "${1:0:2}" != "--" ]]; then out="$1"; shift; fi
+    node "$DIR/lib/shoot.js" --url "$url" --out "$out" "$@" ;;
+  fetch)    # rbv fetch <url> [--out file] [--html] [--links] [--wait ms] [--max chars] — readable text via headless Chromium
+    url="${1:?usage: rbv fetch <url> [--out file] [--html] [--links] [--wait ms] [--max chars]}"; shift || true
+    node "$DIR/lib/fetch.js" --url "$url" "$@" ;;
+
+  # ---- the RBV Control build kept here, for the app's own updater (it asks over its SSH login) ----
+  client)   # rbv client info  → JSON {version, sha256, size, builtAt};  rbv client get → the .exe on stdout
+    rel="${RBV_CLIENT_RELEASE:-$DIR/../client/build/release}"
+    case "${1:-info}" in
+      info) if [[ -f "$rel/RBVControl.json" ]]; then cat "$rel/RBVControl.json"
+            else echo '{"error":"no RBV Control build on this machine (client/scripts/build-windows.sh)"}'; exit 3; fi ;;
+      get)  if [[ -f "$rel/RBVControl.exe" ]]; then cat "$rel/RBVControl.exe"; else echo "no build" >&2; exit 3; fi ;;
+      *)    echo "usage: rbv client info|get" >&2; exit 2 ;;
+    esac ;;
+
+  # ---- drive the remote browser over CDP ----
+  pages|shot|goto|click|eval|reload|size|clear|unmark|save|journey)
+    if node "$DIR/lib/cdp.js" "$cmd" --port "$PORT" "$@"; then :; else
+      rc=$?
+      if [ "$rc" = "4" ]; then
+        cat <<'EOF'
+
+↳ Can't see your laptop browser yet — the live link isn't up.
+  To connect: open RBV Control on the laptop (it starts the browser and the tunnel itself).
+  Then ask again.  Which half is down: rbv tunnel status
+EOF
+      fi
+      # rc 6 = RBV Control refused (off / declined / no answer): cdp.js already said why.
+      exit "$rc"
+    fi ;;
+
+  # ---- one-shot connect check (what the agent runs when you say "look at my browser") ----
+  connect)
+    echo "Checking the live link to your laptop browser…"
+    if curl -s -m 4 "http://localhost:$PORT/json/version" 2>/dev/null | grep -q Browser; then
+      echo "REACHABLE ✅ — I can see your browser."
+      node "$DIR/lib/cdp.js" pages --port "$PORT" || true
+      echo "→ a red \"● $RBV_AGENT_NAME\" border + tab tag now mark the connected tab(s). Remove with: rbv clear"
+      echo "→ next: rbv shot   (or rbv shot --match <urlsubstr>)"
+    else
+      # Two INDEPENDENT things must be true, and they fail differently, so name which half is down.
+      #   1. the reverse SSH tunnel  -> something LISTENS on $PORT here on the server
+      #   2. debug browser on the laptop -> that listener actually answers CDP
+      if ss -ltn 2>/dev/null | grep -q ":$PORT\b"; then
+        cat <<EOF
+NOT connected ❌ — open RBV Control on your laptop (tunnel up, but no browser answered).
+So no browser is running in debug mode on your laptop (or it has been closed).
+  (If the browser IS open, the forward is probably STALE — left by a laptop that slept. The agent can
+   release it with \`rbv tunnel down\`; details: rbv tunnel status)
+EOF
+      else
+        host="${RBV_SERVER_HINT#*@}"
+        user_line=""
+        if [[ "$RBV_SERVER_HINT" == *@* ]]; then user_line=$'\n'"            User ${RBV_SERVER_HINT%@*}"; fi
+        cat <<EOF
+NOT connected ❌ — open RBV Control on your laptop (no SSH tunnel to port $PORT).
+This is the SSH side, NOT your browser: re-launching the browser will not help.
+RBV Control runs the tunnel and the browser, and asks you before the agent gets in. If you use it, remove any
+"RemoteForward $PORT" line for this server (it bypasses the prompt):
+        findstr /i "Host RemoteForward" %USERPROFILE%\\.ssh\\config
+
+Only if you do not use the app: a raw tunnel. No permission prompt: the agent reaches the browser directly.
+  → in a spare terminal on your laptop (leave it open):
+        ssh -N -R $PORT:127.0.0.1:$PORT $RBV_SERVER_HINT
+  → or in %USERPROFILE%\\.ssh\\config, keyed on the host you actually type:
+        Host $host$user_line
+            RemoteForward $PORT 127.0.0.1:$PORT
+    (the target must be 127.0.0.1, not localhost — the browser's debug port is IPv4-only)
+EOF
+      fi
+      exit 4
+    fi ;;
+
+  # ---- health + help ----
+  status)
+    echo "CDP endpoint: http://localhost:$PORT  (server side of the reverse tunnel)"
+    ver="$(curl -s -m 4 "http://localhost:$PORT/json/version" 2>/dev/null || true)"
+    if grep -q Browser <<<"$ver"; then
+      echo "REACHABLE ✅"; sed 's/[{}",]//g' <<<"$ver" | grep -E "Browser|User-Agent" || true
+    else
+      echo "NOT reachable ❌ — open RBV Control on your laptop (rbv setup for first-time)"
+    fi ;;
+  version)  echo "rbv (server) $(cat "$DIR/../VERSION" 2>/dev/null || echo '?')  $SELF" ;;
+  doctor)   bash "$DIR/install.sh" --check ;;
+  # ---- the reverse SSH tunnel itself: which half is down, stale-forward release ----
+  tunnel)   node "$DIR/lib/tunnel.js" "$@" ;;
+  # ---- optional warm live-link daemon (rbv works identically without it) ----
+  daemon)   node "$DIR/lib/rbvd.js" "${1:-status}" ;;
+
+  setup)
+    if [[ -f "$DIR/../docs/laptop-setup.md" ]]; then
+      doc="$(cat "$DIR/../docs/laptop-setup.md")"
+      printf '%s\n' "${doc//user@your-server/"$RBV_SERVER_HINT"}"
+    fi
+    # printing the doc alone would leave a missing tunnel invisible until live attach was needed:
+    # report the observable state too.
+    echo
+    echo "── current state, checked just now ─────────────────────────────"
+    if ss -ltn 2>/dev/null | grep -q ":$PORT\b"; then
+      echo "  ✅ tunnel: a listener IS present on port $PORT here."
+    else
+      echo "  ❌ tunnel: NOTHING is listening on port $PORT here."
+      echo "     With the app: open RBV Control on the laptop."
+      echo "     Without it (no permission prompt): see \"Without the app\", step 1, above; a Host"
+      echo "     block must name the host you ACTUALLY type, or it silently never applies."
+    fi
+    if curl -s -m 4 "http://localhost:$PORT/json/version" 2>/dev/null | grep -q Browser; then
+      echo "  ✅ browser: reachable — live attach works right now."
+    else
+      echo "  ❌ browser: not answering (expected, if the tunnel is down)."
+    fi ;;
+  help|-h|--help)
+    sed -n '2,3p' "$SELF" | sed 's/^# \{0,1\}//' 2>/dev/null || true
+    cat <<EOF
+
+Commands:
+  render <url> [out] [flags]   headless screenshot of any URL (on the server)
+                               --local-storage <file.json> pre-seeds the page's localStorage (e.g. a sign-in token)
+                               --insecure ignores TLS certificate errors (not with --local-storage)
+  fetch <url> [--out f] [--html] [--links] [--wait ms] [--max n]
+                               readable text of any URL via headless Chromium on the server (no laptop, no prompt);
+                               the fallback when a plain HTTP fetch is blocked or gets an empty JS shell. Exit 5 = bot/login wall
+  pages                        list tabs in the remote (laptop) browser
+  shot [--out p] [--match s|--index N] [--full]   screenshot a remote tab
+  goto <url> [--match|--index]                     navigate a remote tab
+  click "<css>" / eval "<js>" / reload / size <w> <h>
+  save <url> [file]            fetch a resource THROUGH the tab's session to a server file (chunked,
+                               byte-count + SHA-256 verified; url may be relative, blob: or data:)
+  tunnel status|watch|up|down  the SSH half: up / half-up / stale forward; down releases a stale one
+  journey [n] [--json]         what happened in the laptop's RBV Browser (tabs, sites, sign-ins, downloads;
+                               by you or by the agent), as RBV Control recorded it
+  clear                        remove the red "$RBV_AGENT_NAME" connection indicator from all tabs
+  connect                      check the live link + list tabs (run when you say "look at my browser")
+  status                       is the CDP tunnel reachable?
+  client info|get              the RBV Control build kept on this machine (the app updates itself from it)
+  daemon status|stop|start     manage the warm live-link daemon (optional; rbv works without it)
+  setup                        print the laptop-side setup steps (one-time)
+  version | doctor             this server's version | check its install (node, chromium, PATH, sudo for ss)
+Exit codes: 4 = can't reach the browser, 5 = bot/login wall (fetch), 6 = RBV Control refused (access off / declined / no answer).
+Env: RBV_PORT (9222), RBV_ASK_WAIT (120, seconds to wait for your answer), RBV_DAEMON_IDLE_SECS (600), RBV_NO_DAEMON, RBV_DAEMON_SOCK,
+     RBV_PLUGIN_DIR (~/.config/rbv/plugins)
+Config (~/.config/rbv/config, KEY=VALUE, the environment wins): RBV_SERVER_HINT, RBV_USER_NAME, RBV_AGENT_NAME
+Plugins: rbv <name> runs rbv-<name> from the plugin dir, else from PATH.
+EOF
+    plugins="$(list_plugins)"
+    if [[ -n "$plugins" ]]; then echo "Installed plugins:"; sed 's/^/  /' <<<"$plugins"; fi
+    ;;
+
+  *)
+    if plugin="$(find_plugin "$cmd")"; then
+      export RBV_HOME="$DIR" RBV_PORT="$PORT"
+      exec "$plugin" "$@"
+    fi
+    echo "rbv: unknown command '$cmd' (see: rbv help)" >&2
+    exit 2 ;;
+esac

@@ -1,0 +1,8 @@
+{
+  "app": "rbv",
+  "entries": [
+    {"version": "0.1.0", "date": "2026-12-23", "title": "First public version",
+     "notes": ["The tray app: the RBV Browser, the SSH tunnel to your server, and the permission gate (Off, Ask first, Always).",
+               "Activity, journey, live view, tab console and log."]}
+  ]
+}
