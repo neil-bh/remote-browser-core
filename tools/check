@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # check: the gate for both halves. Run it before a pull request.
 #   server: bash syntax and node --test
+#   THIRD_PARTY_NOTICES.md matches the dependencies (tools/notices)
 #   client: go vet for Windows, the platform-neutral packages with -race, and the main package with purego
 # tools/check --full adds the end-to-end run: the real rbv and a headless Chromium through the permission gate.
 # Needs node, and go on PATH (or GO_BIN=<directory holding go>). -race also needs a C compiler.
@@ -18,8 +19,11 @@ export RBV_SERVER_DIR="${RBV_SERVER_DIR:-$PWD/server}"
 start=$(date +%s)
 step() { printf -- '-- %s\n' "$*"; }
 
+step "third-party notices are current"
+tools/notices --check
+
 step "server: bash syntax and tests"
-bash -n server/bin/rbv server/install.sh
+bash -n server/bin/rbv server/install.sh tools/release
 (cd server && node --test test/*.test.js)
 
 step "client: go vet (windows)"

@@ -4,8 +4,8 @@
   "startMenuFolder": "",
   "appID": "RBVControl",
   "instanceID": "io.github.neil-bh.rbv-control",
-  "updateManifestURL": "",
-  "updateAssetPrefix": "",
+  "updateManifestURL": "https://raw.githubusercontent.com/neil-bh/remote-browser-view/main/releases/latest.json",
+  "updateAssetPrefix": "https://github.com/neil-bh/remote-browser-view/releases/download/",
   "defaultServerAddress": "",
   "reportURL": "",
   "reportHeaders": {}

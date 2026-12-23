@@ -55,21 +55,39 @@ of the libraries it needs.
 
 `render` and `fetch` need no laptop and ask nobody: they never touch your browser.
 
-## The live link
+## Install the app
 
-The app is **Windows only** today. There are no published binaries; build it from source (on Linux or
-anywhere else with the tools below). Builds are **unsigned**, so SmartScreen or antivirus software may prompt.
+The app, **RBV Control**, is **Windows only** today. Download `RBVControl-<version>.exe` from the
+[Releases page](https://github.com/neil-bh/remote-browser-view/releases) and run it. If no release is listed
+there yet, build it from source (below).
 
-To build you need Go (version in `client/go.mod`), Node.js and the Wails 3 command line:
+Builds are **unsigned**: SmartScreen may say "Windows protected your PC" (*More info*, then *Run anyway*), and
+antivirus software may prompt. Before running a download, check that it is the file that was published:
+
+```powershell
+Get-FileHash .\RBVControl-<version>.exe -Algorithm SHA256
+```
+
+The result must match the SHA-256 in the release notes (letter case does not matter). That shows the download is
+intact and the one listed; it is not a signature. Third-party licences are in
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), also attached to each release.
+
+### Or build it from source
+
+On Linux or anywhere else with the tools below. You need Go (version in `client/go.mod`), Node.js and the Wails 3 command line:
 
 ```bash
 go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
 bash client/scripts/build-windows.sh      # runs the tests, then writes client/build/RBVControl.exe
 ```
 
-Then follow [docs/laptop-setup.md](docs/laptop-setup.md) (also printed by `rbv setup`). Once installed, the app
-can update itself from your server over SSH: each build is also placed in `client/build/release/`, which
-`rbv client` serves. See [client/README.md](client/README.md) for more about the app.
+## The live link
+
+Follow [docs/laptop-setup.md](docs/laptop-setup.md) (also printed by `rbv setup`). Once installed, the app looks
+for updates in two places and offers the newer build, which is installed when you press *Update*: this
+repository's releases (`releases/latest.json`, read from `raw.githubusercontent.com` shortly after start and
+every six hours) and your own server over SSH (`rbv client`, which serves `client/build/release/`, where each
+build of yours is placed). See [client/README.md](client/README.md) for more about the app.
 
 With the app running:
 
@@ -165,6 +183,9 @@ A plugin runs with your full rights: install only ones you have read.
 
 Settings fixed at build time live in `client/build/brand.json`. Every field may be left empty.
 
+A build of your own would otherwise be offered this repository's releases as updates: set `updateManifestURL`
+and `updateAssetPrefix` to your own, or make both empty.
+
 | Field | Use |
 |---|---|
 | `publisher` | Shown in Add/Remove Programs, the exe's details and About |
@@ -172,8 +193,8 @@ Settings fixed at build time live in `client/build/brand.json`. Every field may 
 | `startMenuFolder` | Start menu folder; empty puts the shortcut at the top level |
 | `appID` | The Add/Remove Programs key (default `RBVControl`) |
 | `instanceID` | Name of the single-instance lock and the Windows manifest identity (letters, digits, `.`, `-`, `_`) |
-| `updateManifestURL` | A `latest.json` for published builds; empty means updates come only from your server |
-| `updateAssetPrefix` | Every download URL in that manifest must start with this |
+| `updateManifestURL` | A `latest.json` for published builds; default: this repository's. Empty means updates come only from your server |
+| `updateAssetPrefix` | Every download URL in that manifest must start with this; default: this repository's release downloads |
 | `defaultServerAddress` | Pre-filled server address |
 | `reportURL` | If set (https), told which version is installed |
 | `reportHeaders` | Headers sent with that report |
