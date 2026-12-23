@@ -9,12 +9,13 @@ that cannot be merged. Please read the [Code of Conduct](CODE_OF_CONDUCT.md). Qu
 
 ## Where help is wanted
 
-- **A client for macOS or Linux.** The app is Windows only today.
-- **More ways to drive a tab** (typing, key presses, waiting for an element), each with a test.
-- **Testing on other setups**: other Linux distributions, containers, Chrome as well as Edge. The setup report
-  issue form is for exactly this.
-- **Docs**: anything that confused you is worth a pull request.
-- **Plugins**: they live in your own repository; show them in Discussions or with the plugin issue form.
+| Area | What would help |
+|---|---|
+| **A macOS or Linux client** | The app is Windows only. The relay, the gate and the journey are in platform-neutral Go packages (`client/internal/`); the window and tray code is what needs a second home. |
+| **More automation verbs** | Typing, key presses, waiting for an element, scrolling: small additions to `server/lib/cdp.js`, each with a test. |
+| **Docs** | Clearer setup steps, a guide for your agent of choice, a fix for anything that confused you. |
+| **Testing on other setups** | Other Linux distributions, containers, Chrome as well as Edge. A [setup report](https://github.com/neil-bh/remote-browser-view/issues/new/choose) that says "it works" is useful too. |
+| **Plugins** | Write an `rbv-<name>` for something you do often and show it in [Discussions](https://github.com/neil-bh/remote-browser-view/discussions). |
 
 ## Before a pull request
 

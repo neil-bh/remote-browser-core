@@ -9,6 +9,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow `VERSIO
 - Banner, how-it-works and social artwork in `docs/images/`.
 - Community files: Code of Conduct, SUPPORT, this changelog, issue forms, a pull request template, CODEOWNERS,
   a Sponsor button and Dependabot for GitHub Actions, npm and Go modules.
+- README: screenshots of the app; the command, configuration, plugin, build and agent-instruction reference moved
+  into `docs/`.
+- CI runs the gate on Node 22 and 24.
 
 ## [0.1.0] - 2026-12-23
 

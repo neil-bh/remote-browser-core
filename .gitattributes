@@ -1,4 +1,5 @@
 # LF everywhere: a CRLF shebang breaks the scripts
 * text=auto eol=lf
 *.png binary
+*.webp binary
 *.ico binary
