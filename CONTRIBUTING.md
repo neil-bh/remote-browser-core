@@ -46,7 +46,8 @@ default `../server`, a relative value counts from `client/`) and are skipped, wi
 ## Licence of contributions
 
 By contributing you agree that your contribution is licensed under the [MIT licence](LICENSE) of this
-repository. You keep your copyright; the project's notice is "RBV contributors".
+repository. You keep your copyright; the project's notice is "One Development and RBV
+contributors".
 
 ## Third-party notices
 

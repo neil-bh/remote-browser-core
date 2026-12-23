@@ -194,6 +194,6 @@ Discussions helps as well.
 ## Licence
 
 MIT: see [LICENSE](LICENSE). Third-party licences are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-&copy; RBV contributors. Maintained by One Development.
+&copy; One Development and RBV contributors.
 Remote Browser View is not affiliated with, endorsed by or sponsored by Anthropic, Google, Microsoft or any
 browser vendor; those names are used only to describe what it works with, and belong to their owners.
