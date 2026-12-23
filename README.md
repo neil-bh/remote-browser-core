@@ -73,7 +73,7 @@ The laptop opens the connection; the server never connects to the laptop.
 
 ## Quick start: five minutes on the server
 
-Requirements: Linux, bash, Node.js 18 or newer with npm, `curl` and `ss`. Passwordless `sudo` for `ss` is
+Requirements: Linux, bash, Node.js 20 or newer with npm, `curl` and `ss`. Passwordless `sudo` for `ss` is
 optional; it lets `rbv tunnel status` name the process holding the port.
 
 ```bash
