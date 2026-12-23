@@ -11,6 +11,7 @@ server/profiles/
 *.syso
 client/build/release/
 client/build/windows/info.generated.json
+client/build/windows/wails.exe.generated.manifest
 client/config.json
 
 # local agent and MCP settings (may hold keys)
