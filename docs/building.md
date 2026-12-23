@@ -29,8 +29,9 @@ and `updateAssetPrefix` to your own, or make both empty.
 | `reportURL` | If set (https), told which version is installed |
 | `reportHeaders` | Headers sent with that report |
 
-The pictures are in `client/frontend/`, `client/internal/brand/` and `client/build/appicon.png`. The Windows
-icon, `client/build/windows/icon.ico`, is generated from `appicon.png` only when it is missing. A build also
+The pictures are in `client/frontend/`, `client/internal/brand/` and `client/build/appicon.png`. Every copy of
+the app icon, the Windows icon `client/build/windows/icon.ico` included, is drawn from the three pictures in
+`client/build/icon/` by `client/scripts/make-icons.sh` (16 to 32 px use a simpler picture). A build also
 needs the newest entry in `client/CHANGELOG.json` to match `VERSION`.
 
 [Back to the README](../README.md)

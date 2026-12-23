@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<!-- RBV app icon for 16 to 32 px (and the tray): the eye alone, larger, with no window dots and no glint. -->
+<rect width="1024" height="1024" rx="196" fill="#c2410c"/>
+<g transform="translate(-256 -390.4) scale(32)">
+<path d="M12 28.2c3.4-5.6 7.3-8.4 12-8.4s8.6 2.8 12 8.4c-3.4 5.6-7.3 8.4-12 8.4s-8.6-2.8-12-8.4z" fill="#ffffff"/>
+<circle cx="24" cy="28.2" r="5" fill="#c2410c"/>
+</g>
+</svg>

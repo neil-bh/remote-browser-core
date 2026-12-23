@@ -13,6 +13,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow `VERSIO
   into `docs/`.
 - CI runs the gate on Node 22 and 24.
 
+### The app (RBV Control)
+- The app icon is now the orange browser window with an eye, the same mark as the README banner. Sizes from 16
+  to 32 px and the tray icon use a simpler picture (the eye alone). The sources are in `client/build/icon/`;
+  `client/scripts/make-icons.sh` draws every copy.
+
 ## [0.1.0] - 2026-12-23
 
 First public version. The commands, exit codes, plugin rule and configuration keys may still change before 1.0.
