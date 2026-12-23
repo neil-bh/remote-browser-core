@@ -1,0 +1,33 @@
+name: Plugin
+description: Show a plugin you wrote, ask how to write one, or report a problem with the plugin rule.
+title: "[plugin] "
+labels: ["plugin"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A plugin is an executable called `rbv-<name>` (see Plugins in the README). Plugins live in their own
+        repositories, not in this one; this form is for sharing, questions and problems. An open-ended question is
+        often quicker in Discussions. Do not paste tokens, private hostnames or addresses.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What is this
+      options:
+        - A plugin I would like to share
+        - A question about writing a plugin
+        - A problem with how rbv finds or runs plugins
+    validations:
+      required: true
+  - type: input
+    id: link
+    attributes:
+      label: Link to the plugin
+      description: A repository or gist, if there is one.
+  - type: textarea
+    id: details
+    attributes:
+      label: Details
+      description: What the plugin does, or your question, or the steps that show the problem.
+    validations:
+      required: true
