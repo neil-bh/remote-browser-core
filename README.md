@@ -40,7 +40,7 @@ Requirements: Linux, bash, Node.js 18 or newer with npm, `curl` and `ss`. Passwo
 optional; it lets `rbv tunnel status` name the process holding the port.
 
 ```bash
-git clone <this repository> rbv
+git clone https://github.com/neil-bh/remote-browser-view.git rbv
 cd rbv
 bash server/install.sh
 rbv doctor
