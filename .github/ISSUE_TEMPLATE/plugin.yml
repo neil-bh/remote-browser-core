@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        A plugin is an executable called `rbv-<name>` (see Plugins in the README). Plugins live in their own
+        A plugin is an executable called `rbv-<name>` (see docs/plugins.md). Plugins live in their own
         repositories, not in this one; this form is for sharing, questions and problems. An open-ended question is
         often quicker in Discussions. Do not paste tokens, private hostnames or addresses.
   - type: dropdown
