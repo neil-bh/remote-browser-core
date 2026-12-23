@@ -1,5 +1,6 @@
 {
   "publisher": "RBV Control contributors",
+  "agentName": "",
   "startMenuFolder": "",
   "appID": "RBVControl",
   "instanceID": "io.github.neil-bh.rbv-control",

@@ -376,7 +376,7 @@ func (s *CDPService) CheckServer() ServerCheck {
 	}
 	switch chk.State {
 	case "UP":
-		chk.Detail = "The agent can see your browser: the server's port " + fmt.Sprint(chk.Port) + " reaches " + chk.Browser + "."
+		chk.Detail = agentStart() + " can see your browser: the server's port " + fmt.Sprint(chk.Port) + " reaches " + chk.Browser + "."
 	case "NO_BROWSER":
 		chk.Detail = "The tunnel reaches the server, but no browser answers through it."
 	case "NO_TUNNEL":
@@ -571,7 +571,7 @@ func (s *CDPService) initTunnel() {
 			}
 		case rbv.LineServerOpened:
 			if s.GetConnSettings().ShowActivity {
-				s.log("info", "activity", "the server opened a connection to your browser (the agent, or a status check)")
+				s.log("info", "activity", "the server opened a connection to your browser (%s, or a status check)", agent())
 				if s.emit != nil {
 					s.emit("server-activity", time.Now())
 				}
@@ -739,11 +739,11 @@ func verdict(o Overview) (string, string) {
 	case t == rbv.TunNeedsFix:
 		return "problem", "The tunnel stopped: " + o.Tunnel.Detail
 	case (t == rbv.TunUp || t == rbv.TunCovered) && o.Browser.Running:
-		return "ok", "The agent can see your browser."
+		return "ok", agentStart() + " can see your browser."
 	case (t == rbv.TunUp || t == rbv.TunCovered) && !o.Browser.Running:
-		return "partial", "The tunnel is up, but the RBV Browser is closed. Start it so the agent has something to see."
+		return "partial", "The tunnel is up, but the RBV Browser is closed. Start it so " + agent() + " has something to see."
 	case t == rbv.TunStopped && o.Browser.Running:
-		return "off", "The RBV Browser is open, but the tunnel is off: the agent cannot see it yet."
+		return "off", "The RBV Browser is open, but the tunnel is off: " + agent() + " cannot see it yet."
 	case t == rbv.TunStopped && o.Host == "":
 		return "off", "No server address yet. Add it in Settings."
 	case t == rbv.TunStopped:
@@ -786,7 +786,7 @@ func (s *CDPService) StartupConnect(force bool) {
 	c := s.GetConnSettings()
 	s.log("info", "app", "RBV Control %s started (config %s)", s.version, s.path)
 	if !c.AutoConnect && !force {
-		s.log("info", "app", "Auto-connect is off: press Connect when you want the agent to see the browser")
+		s.log("info", "app", "Auto-connect is off: press Connect when you want %s to see the browser", agent())
 		s.pushOverview()
 		return
 	}

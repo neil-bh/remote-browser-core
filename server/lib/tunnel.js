@@ -26,7 +26,7 @@ const { execFileSync } = require('child_process');
 const http = require('http');
 const fs = require('fs');
 const { arg } = require('./_args');
-const { agentName, serverHint } = require('./_names');
+const { agentPhrase, serverHint } = require('./_names');
 
 const PORT = parseInt(process.env.RBV_PORT || '9222', 10);
 const VERSION = (() => { try { return fs.readFileSync(require('path').join(__dirname, '..', '..', 'VERSION'), 'utf8').trim(); } catch (e) { return '?'; } })();
@@ -87,7 +87,7 @@ function describe(p) {
       : `held by a local process, NOT an ssh tunnel: pid ${p.owner.pid} ${(p.owner.title || '').split(' ')[0]}`)
     : 'owner unknown (no sudo)';
   const ctl = p.control
-    ? `\n   RBV Control ${p.control.version} on the laptop: ` + ({ granted: `${agentName()} is ALLOWED in right now`, ask: `${agentName()} must ask first (a prompt appears on the laptop)`, off: 'browser access is switched OFF' }[p.control.access] || p.control.access) + (p.control.pending ? ' · a request is waiting for an answer' : '')
+    ? `\n   RBV Control ${p.control.version} on the laptop: ` + ({ granted: `${agentPhrase()} is ALLOWED in right now`, ask: `${agentPhrase()} must ask first (a prompt appears on the laptop)`, off: 'browser access is switched OFF' }[p.control.access] || p.control.access) + (p.control.pending ? ' · a request is waiting for an answer' : '')
     : '';
   if (p.state === 'UP') return `UP ✅  tunnel ${own}; browser answering: ${p.browser}` + ctl;
   if (p.state === 'NO_BROWSER')
@@ -96,7 +96,7 @@ function describe(p) {
       `   laptop that slept/disconnected (→ if the browser IS open, \`rbv tunnel down\`, then reconnect).`;
   return `DOWN ❌  no tunnel: nothing listens on port ${PORT} here. This is the SSH half, not the browser.\n` +
     `   → open RBV Control on the laptop (it keeps the tunnel up itself).\n` +
-    `     Without the app only (no permission prompt: the agent reaches the browser directly):\n` +
+    `     Without the app only (no permission prompt: ${agentPhrase()} reaches the browser directly):\n` +
     `     in a spare laptop terminal:  ssh -N -R ${PORT}:127.0.0.1:${PORT} ${serverHint()}`;
 }
 
@@ -129,12 +129,12 @@ async function main(argv) {
     if (p.state !== 'NO_TUNNEL') return;
     console.log(`
 The server cannot open this tunnel: the laptop has to. Open RBV Control on the laptop (client/ in this repo):
-it runs the tunnel and the browser, and asks you before the agent gets in.
+it runs the tunnel and the browser, and asks you before ${agentPhrase()} gets in.
 
-Only if you do not use the app (no permission prompt: the agent reaches the browser directly), either:
+Only if you do not use the app (no permission prompt: ${agentPhrase()} reaches the browser directly), either:
   • run \`ssh -N -R ${PORT}:127.0.0.1:${PORT} ${serverHint()}\` on the laptop and leave it open;
   • or add \`RemoteForward ${PORT} 127.0.0.1:${PORT}\` to %USERPROFILE%\\.ssh\\config, so the SSH session
-    you talk to ${agentName()} through carries it.
+    you talk to ${agentPhrase()} through carries it.
 Then: rbv tunnel status   (or rbv tunnel watch to see it come up)`);
     process.exitCode = 4;
   } else if (verb === 'down') {

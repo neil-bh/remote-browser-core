@@ -177,8 +177,8 @@ func (s *CDPService) SetAccessMode(mode string) (AccessState, error) {
 		return s.GetAccess(), err
 	}
 	text := map[string]string{
-		"ask":    "The agent now asks before using your browser",
-		"always": "The agent may use your browser without asking",
+		"ask":    agentStart() + " now asks before using your browser",
+		"always": agentStart() + " may use your browser without asking",
 		"off":    "Browser access switched off",
 	}[mode]
 	if mode == "off" || old == "always" {
@@ -219,11 +219,11 @@ func (s *CDPService) AnswerAccess(id, answer string) AccessState {
 	a.mu.Unlock()
 	switch answer {
 	case "while":
-		s.addActivity("allow", fmt.Sprintf("You allowed the agent for %s", humanMins(mins)), "asked to "+what)
+		s.addActivity("allow", fmt.Sprintf("You allowed %s for %s", agent(), humanMins(mins)), "asked to "+what)
 	case "forever":
-		s.addActivity("allow", "You allowed the agent until you stop it", "asked to "+what)
+		s.addActivity("allow", "You allowed "+agent()+" until you stop it", "asked to "+what)
 	default:
-		s.addActivity("deny", "You said not now", "The agent asked to "+what)
+		s.addActivity("deny", "You said not now", agentStart()+" asked to "+what)
 	}
 	s.pushAccess()
 	return s.GetAccess()
@@ -242,11 +242,11 @@ func (s *CDPService) StopAgent() AccessState {
 	s.acc.pending = nil
 	s.acc.mu.Unlock()
 	go s.clearMarkers()
-	detail := "The agent will have to ask again"
+	detail := agentStart() + " will have to ask again"
 	if cut > 0 {
-		detail = fmt.Sprintf("%d connection%s cut; the agent will have to ask again", cut, plural(cut))
+		detail = fmt.Sprintf("%d connection%s cut; %s will have to ask again", cut, plural(cut), agent())
 	}
-	s.addActivity("stop", "You stopped the agent", detail)
+	s.addActivity("stop", "You stopped "+agent(), detail)
 	s.pushAccess()
 	return s.GetAccess()
 }
@@ -308,12 +308,12 @@ func (s *CDPService) watchAccess(stop <-chan struct{}) {
 		}
 		a.mu.Unlock()
 		if lapsed != nil {
-			s.addActivity("expire", "The agent's request went unanswered", "asked to "+lapsed.What)
+			s.addActivity("expire", agentStart()+"'s request went unanswered", "asked to "+lapsed.What)
 			s.pushAccess()
 		}
 		if expired && accessMode(s.GetConnSettings()) == "ask" {
 			s.revoke()
-			s.addActivity("expire", "The agent's time ran out", "The agent will ask again next time")
+			s.addActivity("expire", agentStart()+"'s time ran out", agentStart()+" will ask again next time")
 			s.pushAccess()
 		}
 	}
@@ -467,7 +467,7 @@ func (g accessGate) Control(path string, q url.Values) (int, any) {
 		p := *a.pending
 		a.mu.Unlock()
 		if created {
-			s.addActivity("ask", "The agent asked to "+what, arg)
+			s.addActivity("ask", agentStart()+" asked to "+what, arg)
 			s.pushAccess()
 		}
 		body["access"] = "ask"

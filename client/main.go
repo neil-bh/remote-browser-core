@@ -199,7 +199,7 @@ func main() {
 	}
 	tmenu := app.Menu.New()
 	tmenu.Add("Open RBV Control").OnClick(func(*application.Context) { showWin() })
-	stopItem := tmenu.Add("Stop the agent now").OnClick(func(*application.Context) { go svc.StopAgent() })
+	stopItem := tmenu.Add("Stop " + agent() + " now").OnClick(func(*application.Context) { go svc.StopAgent() })
 	stopItem.SetEnabled(svc.GetAccess().Granted)
 	dockItem := tmenu.AddCheckbox("Dock beside the browser", false).OnClick(func(*application.Context) {
 		go func() {
@@ -223,7 +223,7 @@ func main() {
 	tmenu.AddSeparator()
 	modeItems := map[string]*application.MenuItem{}
 	for _, m := range []struct{ mode, label string }{
-		{"ask", "The agent asks first"}, {"always", "The agent may use it without asking"}, {"off", "Browser access off"},
+		{"ask", agentStart() + " asks first"}, {"always", agentStart() + " may use it without asking"}, {"off", "Browser access off"},
 	} {
 		m := m
 		modeItems[m.mode] = tmenu.AddRadio(m.label, svc.GetAccess().Mode == m.mode).OnClick(func(*application.Context) {
@@ -246,7 +246,7 @@ func main() {
 		if a.Pending != nil && a.Pending.ID != lastPending {
 			lastPending = a.Pending.ID
 			showWin()
-			tray.SetTooltip("RBV Control: the agent is asking to " + a.Pending.What)
+			tray.SetTooltip("RBV Control: " + agent() + " is asking to " + a.Pending.What)
 		}
 		if a.Pending == nil {
 			lastPending = ""
@@ -267,7 +267,7 @@ func main() {
 		}
 		tip := "RBV Control: " + o.Headline
 		if !o.Tunnel.LastServerAt.IsZero() {
-			tip += " the agent last looked " + o.Tunnel.LastServerAt.Format("15:04")
+			tip += " " + agent() + " last looked " + o.Tunnel.LastServerAt.Format("15:04")
 		}
 		if r := []rune(tip); len(r) > 120 {
 			tip = string(r[:119]) + "…"

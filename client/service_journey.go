@@ -89,7 +89,7 @@ func sameAddress(asked, got string) bool {
 
 func subject(who string) string {
 	if who != "you" {
-		return "The agent"
+		return agentStart()
 	}
 	return "You"
 }

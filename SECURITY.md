@@ -48,7 +48,8 @@ permission gate, will not be accepted.
 ## Plugins
 
 A plugin is an ordinary program run with your full rights. `rbv` looks for them in the plugin directory and on
-`PATH`. Install only plugins you have read and trust.
+`PATH`. Install only plugins you have read and trust. `rbv help` reads a plugin's description line as text
+and does not run it.
 
 ## Reporting a vulnerability
 

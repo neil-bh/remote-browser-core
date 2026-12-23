@@ -726,7 +726,7 @@
         <button class="hchip" data-chip="tunnel"><i></i><span>Tunnel</span></button>
         <button class="hchip" data-chip="server"><i></i><span>Server</span></button>
       </div>
-      <div class="homefoot">Every action the agent takes in your browser is listed here, with the main moments of your own browsing; its tabs show a red agent border while it works.</div>
+      <div class="homefoot">Every action the agent takes in your browser is listed here, with the main moments of your own browsing; its tabs show a red border while the agent works.</div>
     </div>
   </div>
 </div>
@@ -1155,7 +1155,28 @@ function applyTheme(pref) {
 media.addEventListener?.("change", () => { if (settings?.theme === "system") applyTheme("system"); });
 
 // ── build settings (build/brand.json) ────────────────────────────────────────────────────────────────────────────────
-call("Brand").then((b) => {
+// The agent's name (brand.json's agentName). named() is for this app's own wording only, never for text from a page or
+// the server. The static wording is collected now, before anything is rendered into the page.
+const AGENT = { mid: "the agent", cap: "The agent", label: "Agent" };
+const named = (s) => s.replace(/\bThe agent\b/g, () => AGENT.cap).replace(/\bthe agent\b/g, () => AGENT.mid);
+const staticWording = [];
+{
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+    if (n.nodeType === Node.TEXT_NODE) {
+      if (/SCRIPT|STYLE/.test(n.parentNode.nodeName)) continue;
+      if (/\b[Tt]he agent\b/.test(n.nodeValue)) staticWording.push(() => { n.nodeValue = named(n.nodeValue); });
+      else if (n.nodeValue === "Agent") staticWording.push(() => { n.nodeValue = AGENT.label; });
+    } else for (const a of ["title", "aria-label", "placeholder"]) {
+      if (/\b[Tt]he agent\b/.test(n.getAttribute(a) || "")) staticWording.push(() => n.setAttribute(a, named(n.getAttribute(a))));
+    }
+  }
+}
+const brandReady = call("Brand").then((b) => {
+  if (b?.agentName) {
+    Object.assign(AGENT, { mid: b.agentName, cap: b.agentName, label: b.agentName });
+    staticWording.forEach((f) => f());
+  }
   if (b?.defaultServerAddress) $("sHost").placeholder = b.defaultServerAddress;
   if (!b?.publisher) return;
   document.querySelectorAll("[data-publisher]").forEach((e) => e.textContent = b.publisher);
@@ -1192,7 +1213,7 @@ $("connPill").addEventListener("click", () => go("connection"));
 // ══ CONNECTION ═══════════════════════════════════════════════════════════════════════════════════════════════════════
 const TUN_LABEL = { stopped: "Off", connecting: "Connecting…", up: "Up", covered: "Carried by another session", retrying: "Reconnecting", "needs-fix": "Stopped: needs a fix" };
 const TUN_DOT = { stopped: "off", connecting: "warn", up: "ok", covered: "teal", retrying: "warn", "needs-fix": "" };
-const SERVER_LABEL = { UP: "The agent can see your browser", NO_BROWSER: "Tunnel up, no browser behind it", NO_TUNNEL: "No tunnel on the server", UNREACHABLE: "Cannot log in to the server", ERROR: "Check failed" };
+const SERVER_LABEL = { get UP() { return named("The agent can see your browser"); }, NO_BROWSER: "Tunnel up, no browser behind it", NO_TUNNEL: "No tunnel on the server", UNREACHABLE: "Cannot log in to the server", ERROR: "Check failed" };
 // the link map's stations: a colour and a word or two each
 const TUN_ST = { stopped: "off", connecting: "warn", up: "ok", covered: "teal", retrying: "warn", "needs-fix": "bad" };
 const TUN_SHORT = { stopped: "Off", connecting: "Connecting…", up: "Up", covered: "Shared", retrying: "Reconnecting", "needs-fix": "Needs a fix" };
@@ -1279,8 +1300,8 @@ function renderOverview(o) {
   const vcol = { ok: "var(--ok)", partial: "#e0a800", off: "var(--off)", problem: "var(--bad)" }[o.verdict];
   $("navDot").style.background = vcol;
   $("pillDot").className = "dot " + ({ ok: "ok", partial: "warn", off: "off", problem: "" }[o.verdict]);
-  $("pillText").textContent = { ok: "The agent can see it", partial: "Partly connected", off: "Not connected", problem: "Needs a fix" }[o.verdict];
-  $("lastLook").textContent = last ? "The agent looked " + hhmm(last) : "The agent: not yet";
+  $("pillText").textContent = { ok: named("The agent can see it"), partial: "Partly connected", off: "Not connected", problem: "Needs a fix" }[o.verdict];
+  $("lastLook").textContent = named(last ? "The agent looked " : "The agent: not yet") + (last ? hhmm(last) : "");
 }
 
 async function act(fn, busyText, doneText) {
@@ -1294,7 +1315,7 @@ $("disconnectBtn").addEventListener("click", () => act(() => call("Disconnect"),
 $("restartBtn").addEventListener("click", () => act(() => call("RestartTunnel"), "Restarting the tunnel…", "Tunnel restarted."));
 $("bStart").addEventListener("click", () => act(() => call("LaunchRBVBrowser", ""), "Starting the RBV Browser…"));
 $("bClose").addEventListener("click", async () => {
-  if (!(await ask("Close the RBV Browser", "Close the RBV Browser window? Its profile and logins are kept. The agent will not see anything until it is started again.", "Close it"))) return;
+  if (!(await ask("Close the RBV Browser", "Close the RBV Browser window? Its profile and logins are kept. " + named("The agent will not see anything until it is started again."), "Close it"))) return;
   act(() => call("CloseRBVBrowser"), "Closing the RBV Browser…", "RBV Browser closed.");
 });
 $("bTabs").addEventListener("click", () => go("browsers"));
@@ -1314,7 +1335,7 @@ async function checkServer() {
 }
 $("dCheck").addEventListener("click", checkServer);
 $("dRelease").addEventListener("click", async () => {
-  if (!(await ask("Release the stale forward", "End the SSH session on the server that holds the agent's port but reaches no browser? The server refuses if it is an interactive terminal. The tunnel then reconnects.", "Release"))) return;
+  if (!(await ask("Release the stale forward", named("End the SSH session on the server that holds the agent's port but reaches no browser? The server refuses if it is an interactive terminal. The tunnel then reconnects."), "Release"))) return;
   const r = await act(() => call("ReleaseStale"), "Releasing on the server…");
   if (r) toast(r, "ok");
 });
@@ -1537,7 +1558,7 @@ async function loadEndpoints(quiet) { // the RBV Browser is the only browser now
 function renderTabsHead(running) {
   $("tbDot").className = "dot " + (running ? "ok" : "off");
   $("tbStart").style.display = running ? "none" : "";
-  $("tbMeta").textContent = running ? `${(overview?.browser?.browser || "").split("/")[0].replace("Edg", "Edge")} · ${tabsCache.length} tab${tabsCache.length === 1 ? "" : "s"} · the browser the agent sees` : "Not open. Start it here, or it opens by itself when the agent is allowed in.";
+  $("tbMeta").textContent = running ? `${(overview?.browser?.browser || "").split("/")[0].replace("Edg", "Edge")} · ${tabsCache.length} tab${tabsCache.length === 1 ? "" : "s"} · ${named("the browser the agent sees")}` : named("Not open. Start it here, or it opens by itself when the agent is allowed in.");
   $("tabFilter").disabled = !running;
 }
 $("tbStart").addEventListener("click", async () => {
@@ -1840,7 +1861,7 @@ function renderTraffic(t) {
   flow("r", pktCount(t.toServer, t.secs), t.toServer > 50000);
   const parts = [];
   if (moving || t.open > 0) {
-    parts.push(`<span class="tr-l" title="The agent's commands, the server to the browser">◀ <b>${fmtBytes(t.toBrowser)}/s</b></span>`);
+    parts.push(`<span class="tr-l" title="${esc(named("The agent's commands, the server to the browser"))}">◀ <b>${fmtBytes(t.toBrowser)}/s</b></span>`);
     parts.push(`<span class="tr-r" title="Pages and screenshots, the browser to the server">▶ <b>${fmtBytes(t.toServer)}/s</b></span>`);
     parts.push(`<span>${t.open} open</span>`);
   } else if (t.total > 0) {
@@ -1961,20 +1982,20 @@ function homeState() {
   const o = overview, t = o?.tunnel?.state || "stopped";
   if (!acc) return ["connecting", "Starting…", ""];
   if (t === "needs-fix") return ["problem", "Needs your attention", o.tunnel.detail || "The link to the server stopped."];
-  if (acc.pending) return ["asking", "The agent is asking to use your browser", "The agent wants to " + acc.pending.what + "."];
-  if (acc.mode === "off") return ["off", "Browser access is off", "The agent can't see or use your browser. You can let it in from Settings."];
+  if (acc.pending) return ["asking", named("The agent is asking to use your browser"), named("The agent wants to ") + acc.pending.what + "."];
+  if (acc.mode === "off") return ["off", "Browser access is off", named("The agent can't see or use your browser. You can let it in from Settings.")];
   if (t === "stopped" && o && !o.host) return ["off", "Set up your server", "Add your server's address (user@your-server) in Settings."];
-  if (t === "stopped") return ["off", "Not linked to the server", "The agent can't reach your browser until the link is on."];
+  if (t === "stopped") return ["off", "Not linked to the server", named("The agent can't reach your browser until the link is on.")];
   if (t === "connecting" || t === "retrying") return ["connecting", "Connecting to the server…", o.tunnel.detail || ""];
   const last = acc.last;
   const lastTxt = last ? `Last: ${last.text.toLowerCase()}${last.detail ? " · " + last.detail : ""} (${rel(new Date(last.at))})` : "";
-  if (agentBusy()) return ["working", "The agent is working in your browser", last ? last.text + (last.detail ? " · " + last.detail : "") : "Working…"];
+  if (agentBusy()) return ["working", named("The agent is working in your browser"), last ? last.text + (last.detail ? " · " + last.detail : "") : "Working…"];
   if (acc.granted) {
     let until = "Always allowed: no prompts.";
     if (acc.mode === "ask") until = acc.forever ? "Allowed until you stop it." : acc.until ? `Allowed until ${hhmm(new Date(acc.until))} (${Math.max(1, Math.round((new Date(acc.until) - Date.now()) / 60000))} min left).` : "";
-    return ["allowed", "The agent can use your browser", [until, lastTxt].filter(Boolean).join(" ")];
+    return ["allowed", named("The agent can use your browser"), [until, lastTxt].filter(Boolean).join(" ")];
   }
-  return ["ready", "Ready when the agent needs it", "The agent will ask before it uses your browser." + (lastTxt ? " " + lastTxt : "")];
+  return ["ready", named("Ready when the agent needs it"), named("The agent will ask before it uses your browser.") + (lastTxt ? " " + lastTxt : "")];
 }
 
 function renderHome() {
@@ -1986,7 +2007,7 @@ function renderHome() {
   $("hSub").textContent = sub;
   const a = [];
   if (st === "asking") a.push(`<button class="pbtn" data-h="review">Review the request</button>`);
-  if (acc && acc.granted && acc.mode !== "off") a.push(`<button class="pbtn stop" data-h="stop"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>Stop the agent now</button>`);
+  if (acc && acc.granted && acc.mode !== "off") a.push(`<button class="pbtn stop" data-h="stop"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>${esc(named("Stop the agent now"))}</button>`);
   if (st === "problem") a.push(`<button class="pbtn" data-h="details">See what's wrong</button>`);
   if (overview?.tunnel?.state === "stopped" && overview.host === "") a.push(`<button class="pbtn" data-h="setup">Add your server</button>`);
   else if (overview?.tunnel?.state === "stopped" && acc?.mode !== "off") a.push(`<button class="pbtn" data-h="connect">Link to the server</button>`);
@@ -2000,7 +2021,7 @@ function renderHome() {
   const chip = (name, cls, text, tip) => { const c = document.querySelector(`[data-chip="${name}"]`); c.className = "hchip " + cls; c.querySelector("span").textContent = text; c.title = tip || ""; };
   if (acc) {
     const am = { off: ["", "Access off"], ask: ["warn", "Asks first"], always: ["ok", "Always allowed"] }[acc.mode] || ["", acc.mode];
-    chip("access", am[0], am[1], "The agent's access to your browser. Change it in Settings.");
+    chip("access", am[0], am[1], named("The agent's access to your browser. Change it in Settings."));
   }
   if (o) {
     const b = o.browser, t = o.tunnel.state, d = o.server || {};
@@ -2033,7 +2054,7 @@ function renderFeed() {
     return `<div class="act k-${esc(e.kind)}${PERM_KINDS.has(e.kind) ? " perm" : ""}${e.who === "you" ? " w-you" : ""}"><div class="ic">${icon(e.kind)}</div>` +
       `<div class="tx"><b>${esc(e.text)}</b>${e.detail ? `<small title="${esc(e.detail)}">${esc(e.detail)}</small>` : ""}</div>` +
       `<time title="${hhmmss(d)}">${rel(d)}</time></div>`;
-  }).join("") : `<div class="actempty"><b>Nothing yet</b>When the agent uses your browser, every step shows up here.</div>`;
+  }).join("") : `<div class="actempty"><b>Nothing yet</b>${esc(named("When the agent uses your browser, every step shows up here."))}</div>`;
 }
 
 let gateTimer = null;
@@ -2043,13 +2064,13 @@ function renderGate() {
   $("gate").classList.toggle("on", show);
   clearInterval(gateTimer);
   if (!show) return;
-  $("gTitle").textContent = p.direct ? "A program on the server wants your browser" : "The agent wants to use your browser";
-  $("gWhat").innerHTML = `${p.direct ? "It wants" : "The agent wants"} to <b>${esc(p.what)}</b>.`;
+  $("gTitle").textContent = p.direct ? "A program on the server wants your browser" : named("The agent wants to use your browser");
+  $("gWhat").innerHTML = `${p.direct ? "It wants" : esc(named("The agent wants"))} to <b>${esc(p.what)}</b>.`;
   $("gDetail").textContent = p.detail || "";
   $("gDetail").style.display = p.detail ? "" : "none";
   $("gNote").textContent = p.direct
     ? "This did not come through rbv, so RBV Control cannot say exactly what it will do. Allow it only if you expect it."
-    : "Once allowed, the agent can look at and use your RBV Browser tabs. Every step appears in Activity, and you can stop it at any time.";
+    : named("Once allowed, the agent can look at and use your RBV Browser tabs. Every step appears in Activity, and you can stop it at any time.");
   const mins = conn?.grantMins || 60;
   $("gWhile").textContent = "Allow for " + (mins % 60 === 0 ? (mins / 60) + (mins === 60 ? " hour" : " hours") : mins + " minutes");
   const tick = () => {
@@ -2079,13 +2100,13 @@ document.querySelectorAll(".seg button").forEach((b) => b.addEventListener("clic
     const fresh = await call("GetConnSettings");
     conn = { ...(conn || {}), access: fresh.access };
     renderHome();
-    toast({ off: "Browser access is off.", ask: "The agent will ask first.", always: "The agent may use the browser without asking." }[b.dataset.mode], "ok");
+    toast(named({ off: "Browser access is off.", ask: "The agent will ask first.", always: "The agent may use the browser without asking." }[b.dataset.mode]), "ok");
   }
   catch (e) { toast(String(e), "bad", 7000); }
 }));
 $("hActions").addEventListener("click", async (ev) => {
   const h = ev.target.closest("[data-h]")?.dataset.h;
-  if (h === "stop") { try { acc = await call("StopAgent"); toast("The agent stopped. It will have to ask again.", "ok"); } catch (e) { toast(String(e), "bad"); } renderHome(); }
+  if (h === "stop") { try { acc = await call("StopAgent"); toast(named("The agent stopped. It will have to ask again."), "ok"); } catch (e) { toast(String(e), "bad"); } renderHome(); }
   if (h === "review") { gateDismissed = ""; renderGate(); }
   if (h === "details") goAdvanced("connection");
   if (h === "setup") { goAdvanced("settings"); $("sHost").scrollIntoView({ block: "center" }); $("sHost").focus(); }
@@ -2156,7 +2177,7 @@ function renderLive() {
   box.classList.toggle("paused", fps === 0);
   const closed = liveState && !L.running;
   $("livePhT").textContent = !liveState ? "Looking for the RBV Browser…" : closed ? "The RBV Browser is closed" : !L.tab ? "No pages are open" : "Waiting for the first picture…";
-  $("livePhS").textContent = closed ? [conn?.startBrowserOnDemand ? "It opens by itself when the agent is allowed in." : "", dockSt?.docked ? "This panel docks beside it when it opens." : ""].filter(Boolean).join(" ") : "";
+  $("livePhS").textContent = closed ? [conn?.startBrowserOnDemand ? named("It opens by itself when the agent is allowed in.") : "", dockSt?.docked ? "This panel docks beside it when it opens." : ""].filter(Boolean).join(" ") : "";
   $("liveOpen").style.display = closed ? "" : "none";
   $("liveExpand").disabled = !showing;
   $("liveTitle").textContent = L.tab ? tabLabel(L.tab) : "";
@@ -2240,7 +2261,7 @@ function renderHideBtn() {
   b.classList.toggle("on", !!d.browserHidden);
   b.querySelector("span").textContent = d.browserHidden ? "Show browser" : "Hide browser";
   b.title = d.browserHidden ? "Put the RBV Browser back on screen (clicking it in the taskbar does the same)"
-    : running ? "Hide the RBV Browser: it keeps running, and the agent can still use it; Home shows it live" : "The RBV Browser is not open";
+    : running ? named("Hide the RBV Browser: it keeps running, and the agent can still use it; Home shows it live") : "The RBV Browser is not open";
 }
 $("hideBtn").addEventListener("click", async () => {
   try { applyDock(dockSt?.browserHidden ? await call("ShowBrowser") : await call("HideBrowser")); if (dockSt?.browserHidden) { liveDismissed = false; syncLive(); goHome(); } }
@@ -2311,7 +2332,7 @@ function renderJourney() {
   for (const e of rows) {
     const d = new Date(e.at), dl = dayLabel(d);
     if (dl !== lastDay) { html += `<div class="jday">${esc(dl)}</div>`; lastDay = dl; }
-    const who = e.who === "you" ? "You" : "Agent";
+    const who = e.who === "you" ? "You" : AGENT.label;
     html += `<div class="jrow k-${esc(e.kind)}${e.highlight ? " hl" : ""}"><span class="t">${hhmmss(d)}</span><span class="who ${esc(e.who)}">${who}</span>` +
       `<span class="ic"><svg viewBox="0 0 24 24">${ACT_ICON[J_ICON[e.kind]] || ACT_ICON.other}</svg></span>` +
       `<div class="tx"><b>${esc(who + " " + e.text)}</b>${e.title && !e.kind.startsWith("download") ? ` <span class="ti">· ${esc(e.title)}</span>` : ""}${e.url ? `<span class="u" title="${esc(e.url)}">${esc(e.url)}</span>` : ""}</div>` +
@@ -2320,12 +2341,12 @@ function renderJourney() {
   const st = jState;
   if (!html) html = st && !st.on
     ? `<div class="jempty"><b>Recording is off</b>Turn it on in Settings › Browser journey to see what happens in the RBV Browser.</div>`
-    : `<div class="jempty"><b>Nothing yet</b>Tabs, sites, sign-ins and downloads in the RBV Browser appear here, whether you or the agent did them.</div>`;
+    : `<div class="jempty"><b>Nothing yet</b>Tabs, sites, sign-ins and downloads in the RBV Browser appear here, whether you or ${esc(AGENT.mid)} did them.</div>`;
   $("jList").innerHTML = html;
   $("jExport").disabled = $("jClear").disabled = !journey.length; // nothing to export or clear
   const keep = !st ? "" : st.days > 0 ? `kept ${st.days} day${st.days === 1 ? "" : "s"}` : "kept only while the app runs";
   $("jMeta").textContent = st ? [st.on ? (st.watching ? "● Recording the RBV Browser" : "Waiting for the RBV Browser") : "Recording is off",
-    `${journey.length} entr${journey.length === 1 ? "y" : "ies"}`, keep, "“Agent” means the server was driving the browser at that moment"].join("  ·  ") : "";
+    `${journey.length} entr${journey.length === 1 ? "y" : "ies"}`, keep, `“${AGENT.label}” means the server was driving the browser at that moment`].join("  ·  ") : "";
 }
 document.querySelectorAll("#jWho button").forEach((b) => b.addEventListener("click", () => { jf.who = b.dataset.v; renderJourney(); }));
 document.querySelectorAll("#jKind button").forEach((b) => b.addEventListener("click", () => { jf.kind = b.dataset.v; renderJourney(); }));
@@ -2354,6 +2375,7 @@ document.addEventListener("keydown", (ev) => {
 
 // ── start-up ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 async function start() {
+  await brandReady;
   try { settings = await call("GetSettings"); applyTheme(settings.theme); } catch (e) { settings = null; }
   try { conn = await call("GetConnSettings"); $("lgVerbose").checked = !!conn.verbose; } catch (e) { conn = null; }
   setTabButtons();
