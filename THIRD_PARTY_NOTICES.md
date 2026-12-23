@@ -15,7 +15,7 @@ browser and Microsoft Edge WebView2 runtime already on your computer. They come 
 | Go standard library and runtime | of the toolchain that built it | BSD-3-Clause | app | https://go.dev |
 | github.com/go-ole/go-ole | v1.3.0 | MIT | app | https://github.com/go-ole/go-ole |
 | github.com/wailsapp/wails/v3 | v3.1.0 | MIT | app | https://github.com/wailsapp/wails |
-| golang.org/x/sys | v0.48.0 | BSD-3-Clause | app | https://go.googlesource.com/sys |
+| golang.org/x/sys | v0.51.0 | BSD-3-Clause | app | https://go.googlesource.com/sys |
 | go-common-file-dialog (Harry Phillips) | as in Wails v3.1.0 | MIT | app (inside Wails) | https://github.com/harry1453/go-common-file-dialog |
 | WebView2 loader (from OpenWebView2Loader) | as in Wails v3.1.0 | ISC | app (inside Wails) | https://github.com/jchv/OpenWebView2Loader |
 | go-webview2 (WebView2 bindings) | as in Wails v3.1.0 | MIT | app (inside Wails) | https://github.com/jchv/go-webview2 |
@@ -142,7 +142,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ````
 
-### golang.org/x/sys v0.48.0
+### golang.org/x/sys v0.51.0
 
 ````text
 Copyright 2009 The Go Authors.
