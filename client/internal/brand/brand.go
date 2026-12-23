@@ -14,7 +14,8 @@ var Icon256 []byte
 //go:embed emblem-512.png
 var Emblem512 []byte
 
-// Icon64 is the app icon at 64x64, the base of the tray icon.
+// Icon64 is the base of the tray icon, 64x64: the app icon without its small details, the eye kept clear of the
+// status dot drawn in the bottom-right corner.
 //
 //go:embed rbv-icon-64.png
 var Icon64 []byte
