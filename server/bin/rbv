@@ -16,7 +16,7 @@ load_config() {
     val="${val%"${val##*[![:space:]]}"}"
     if [[ "$val" =~ ^\"(.*)\"$ || "$val" =~ ^\'(.*)\'$ ]]; then val="${BASH_REMATCH[1]}"; fi
     case "$key" in
-      RBV_SERVER_HINT|RBV_USER_NAME|RBV_AGENT_NAME)
+      RBV_SERVER_HINT|RBV_USER_NAME|RBV_AGENT_NAME|RBV_CLIENT_RELEASE)
         [[ -n "${!key+x}" ]] || export "$key=$val" ;;
     esac
   done < "$file"
@@ -25,6 +25,8 @@ load_config
 export RBV_SERVER_HINT="${RBV_SERVER_HINT:-user@your-server}"
 export RBV_USER_NAME="${RBV_USER_NAME:-the user}"
 export RBV_AGENT_NAME="${RBV_AGENT_NAME:-Agent}"
+# the agent inside a sentence: "the agent" until it has a name of its own
+if [[ "$RBV_AGENT_NAME" == Agent ]]; then agent="the agent"; Agent="The agent"; else agent="$RBV_AGENT_NAME"; Agent="$RBV_AGENT_NAME"; fi
 PORT="${RBV_PORT:-9222}"
 PLUGIN_DIR="${RBV_PLUGIN_DIR:-${HOME:-}/.config/rbv/plugins}"
 
@@ -101,7 +103,7 @@ EOF
         cat <<EOF
 NOT connected ❌ — open RBV Control on your laptop (tunnel up, but no browser answered).
 So no browser is running in debug mode on your laptop (or it has been closed).
-  (If the browser IS open, the forward is probably STALE — left by a laptop that slept. The agent can
+  (If the browser IS open, the forward is probably STALE — left by a laptop that slept. $Agent can
    release it with \`rbv tunnel down\`; details: rbv tunnel status)
 EOF
       else
@@ -111,11 +113,11 @@ EOF
         cat <<EOF
 NOT connected ❌ — open RBV Control on your laptop (no SSH tunnel to port $PORT).
 This is the SSH side, NOT your browser: re-launching the browser will not help.
-RBV Control runs the tunnel and the browser, and asks you before the agent gets in. If you use it, remove any
+RBV Control runs the tunnel and the browser, and asks you before $agent gets in. If you use it, remove any
 "RemoteForward $PORT" line for this server (it bypasses the prompt):
         findstr /i "Host RemoteForward" %USERPROFILE%\\.ssh\\config
 
-Only if you do not use the app: a raw tunnel. No permission prompt: the agent reaches the browser directly.
+Only if you do not use the app: a raw tunnel. No permission prompt: $agent reaches the browser directly.
   → in a spare terminal on your laptop (leave it open):
         ssh -N -R $PORT:127.0.0.1:$PORT $RBV_SERVER_HINT
   → or in %USERPROFILE%\\.ssh\\config, keyed on the host you actually type:
@@ -184,7 +186,7 @@ Commands:
                                byte-count + SHA-256 verified; url may be relative, blob: or data:)
   tunnel status|watch|up|down  the SSH half: up / half-up / stale forward; down releases a stale one
   journey [n] [--json]         what happened in the laptop's RBV Browser (tabs, sites, sign-ins, downloads;
-                               by you or by the agent), as RBV Control recorded it
+                               by you or by $agent), as RBV Control recorded it
   clear                        remove the red "$RBV_AGENT_NAME" connection indicator from all tabs
   connect                      check the live link + list tabs (run when you say "look at my browser")
   status                       is the CDP tunnel reachable?
@@ -195,11 +197,17 @@ Commands:
 Exit codes: 4 = can't reach the browser, 5 = bot/login wall (fetch), 6 = RBV Control refused (access off / declined / no answer).
 Env: RBV_PORT (9222), RBV_ASK_WAIT (120, seconds to wait for your answer), RBV_DAEMON_IDLE_SECS (600), RBV_NO_DAEMON, RBV_DAEMON_SOCK,
      RBV_PLUGIN_DIR (~/.config/rbv/plugins)
-Config (~/.config/rbv/config, KEY=VALUE, the environment wins): RBV_SERVER_HINT, RBV_USER_NAME, RBV_AGENT_NAME
+Config (~/.config/rbv/config, KEY=VALUE, the environment wins): RBV_SERVER_HINT, RBV_USER_NAME, RBV_AGENT_NAME,
+     RBV_CLIENT_RELEASE (the folder \`client info|get\` serves the app build from; default client/build/release)
 Plugins: rbv <name> runs rbv-<name> from the plugin dir, else from PATH.
 EOF
     plugins="$(list_plugins)"
-    if [[ -n "$plugins" ]]; then echo "Installed plugins:"; sed 's/^/  /' <<<"$plugins"; fi
+    if [[ -n "$plugins" ]]; then
+      echo "Installed plugins:"
+      pairs=()
+      while IFS= read -r n; do pairs+=("$n" "$(find_plugin "$n" || true)"); done <<<"$plugins"
+      node "$DIR/lib/plugins.js" "${pairs[@]}" 2>/dev/null || sed 's/^/  /' <<<"$plugins"
+    fi
     ;;
 
   *)

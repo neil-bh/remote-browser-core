@@ -13,6 +13,8 @@ command -v node >/dev/null || { echo "check: node is not on PATH" >&2; exit 1; }
 command -v go >/dev/null || { echo "check: go is not on PATH (or set GO_BIN)" >&2; exit 1; }
 [[ -d server/node_modules ]] || { echo "check: run 'bash server/install.sh' first" >&2; exit 1; }
 
+# the client's tests run the real rbv: RBV_SERVER_DIR names the server half (absolute, or relative to client/)
+export RBV_SERVER_DIR="${RBV_SERVER_DIR:-$PWD/server}"
 start=$(date +%s)
 step() { printf -- '-- %s\n' "$*"; }
 
@@ -30,7 +32,7 @@ step "client: go test -tags purego ."
 result=""
 if (( full )); then
   step "client: end to end with rbv and Chromium"
-  chrome=$(node -e "console.log(require('./server/lib/_chromium').findChromium() || '')")
+  chrome=$(cd client && node -e 'const p = require("path").resolve(process.env.RBV_SERVER_DIR, "lib/_chromium"); console.log(require(p).findChromium() || "")' 2>/dev/null) || chrome=""
   if [[ -n "$chrome" ]]; then
     (cd client && RBV_E2E_CHROME="$chrome" CGO_ENABLED=0 go test -tags 'purego e2e' -count=1 .)
     result=" (full)"

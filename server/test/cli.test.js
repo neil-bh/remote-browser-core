@@ -123,6 +123,54 @@ test('client info prints the build manifest as it is', (t) => {
   assert.strictEqual(r.stdout, json, r.stderr);
 });
 
+test('RBV_CLIENT_RELEASE comes from the config file; the environment wins', (t) => {
+  const s = sandbox(t);
+  const dirs = ['from config', 'from-env'].map((n) => {
+    const d = path.join(s.home, n);
+    fs.mkdirSync(d);
+    fs.writeFileSync(path.join(d, 'RBVControl.json'), n);
+    fs.writeFileSync(path.join(d, 'RBVControl.exe'), 'exe ' + n);
+    return d;
+  });
+  fs.writeFileSync(path.join(s.home, '.config', 'rbv', 'config'), `RBV_CLIENT_RELEASE="${dirs[0]}"\n`);
+  assert.strictEqual(s.run(['client', 'info']).stdout, 'from config');
+  assert.strictEqual(s.run(['client', 'get']).stdout, 'exe from config');
+  assert.strictEqual(s.run(['client', 'info'], { RBV_CLIENT_RELEASE: dirs[1] }).stdout, 'from-env');
+  s.plugin(s.plugins, 'rbv-rel', '#!/bin/sh\nprintf %s "$RBV_CLIENT_RELEASE"\n');
+  assert.strictEqual(s.run(['rel']).stdout, dirs[0]);
+  assert.match(s.run(['help']).stdout, /Config \([^]*RBV_CLIENT_RELEASE/);
+});
+
+test('help describes a plugin from its comment line, read as text and never run', (t) => {
+  const s = sandbox(t);
+  const sh = (head) => `#!/bin/sh\n${head}\ntouch "$HOME/ran"\n`;
+  s.plugin(s.plugins, 'rbv-a', sh('# rbv-plugin: phone \x1b[31msize\u202e shot'));
+  s.plugin(s.bin, 'rbv-long', sh('# rbv-plugin: ' + 'é'.repeat(100)));
+  s.plugin(s.plugins, 'rbv-late', sh('#\n#\n#\n#\n# rbv-plugin: sixth line'));
+  s.plugin(s.plugins, 'rbv-bin', '# rbv-plugin: not shown\n\0\0');
+  s.plugin(s.plugins, 'rbv-noread', sh('# rbv-plugin: hidden'));
+  fs.chmodSync(path.join(s.plugins, 'rbv-noread'), 0o111);
+  const out = s.run(['help']).stdout;
+  const noread = process.getuid() === 0 ? '  noread  hidden' : '  noread';
+  assert.strictEqual(out.slice(out.indexOf('Installed plugins:\n')),
+    `Installed plugins:\n  a       phone [31msize shot\n  bin\n  late\n  long    ${'é'.repeat(80)}\n${noread}\n`);
+  assert.ok(!fs.existsSync(path.join(s.home, 'ran')));
+});
+
+test('hints name the agent as configured', async (t) => {
+  const s = sandbox(t);
+  const probe = require('node:net').createServer();
+  await new Promise((r) => probe.listen(0, '127.0.0.1', r));
+  const port = String(probe.address().port);
+  await new Promise((r) => probe.close(r));
+  for (const args of [['connect'], ['tunnel', 'up']]) {
+    assert.match(s.run(args, { RBV_PORT: port }).stdout, /before the agent gets in/);
+    const named = s.run(args, { RBV_PORT: port, RBV_AGENT_NAME: 'Robo' }).stdout;
+    assert.match(named, /before Robo gets in/);
+    assert.doesNotMatch(named, /the agent/i);
+  }
+});
+
 test('install.sh fetches Chromium with the local playwright-core when none is cached', (t) => {
   const s = sandbox(t);
   const root = path.join(s.home, 'copy'), server = path.join(root, 'server');

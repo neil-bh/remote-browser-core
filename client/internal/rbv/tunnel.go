@@ -411,7 +411,7 @@ func (t *Tunnel) loop(ctx context.Context) {
 				t.retryIn(ctx, 2*time.Second, "Released a stale forward on the server. Reconnecting…")
 				continue
 			case BusyCovered:
-				if !t.waitState(ctx, TunCovered, 30*time.Second, "Another SSH session already carries the tunnel, and it reaches this browser. The agent can see it. This app takes over if that session drops.") {
+				if !t.waitState(ctx, TunCovered, 30*time.Second, "Another SSH session already carries the tunnel, and it reaches this browser. "+buildcfg.Current.AgentStart()+" can see it. This app takes over if that session drops.") {
 					return
 				}
 				continue

@@ -36,7 +36,8 @@ Needs Go, Node and `wails3` (on `PATH`, or `WAILS3=/path/to/wails3`):
 
     scripts/build-windows.sh      # writes build/RBVControl.exe and build/release/ (what `rbv client` serves)
 
-The newest entry in `CHANGELOG.json` must match `../VERSION`.
+The newest entry in `CHANGELOG.json` must match `../VERSION`. The script writes the Windows manifest's identity
+from `instanceID` (`scripts/manifest.js`), so a build of your own only needs its `brand.json`.
 
 ## Build settings: `build/brand.json`
 Embedded at build time. Replace it (and the `emblem-*.png` pictures) to make your own build.
@@ -44,9 +45,10 @@ Embedded at build time. Replace it (and the `emblem-*.png` pictures) to make you
 | key | meaning | core |
 |---|---|---|
 | `publisher` | Add/Remove Programs, exe details, About, status bar | `RBV Control contributors` |
+| `agentName` | how user-facing text names the agent; the journey still stores `agent` / `you` | none ("the agent") |
 | `startMenuFolder` | Start menu folder for the shortcut | none |
 | `appID` | Add/Remove Programs key | `RBVControl` |
-| `instanceID` | single-instance lock name | `io.github.neil-bh.rbv-control` |
+| `instanceID` | single-instance lock name and Windows manifest identity | `io.github.neil-bh.rbv-control` |
 | `updateManifestURL`, `updateAssetPrefix` | a `latest.json` (`app`, `version`, `url`, `sha256`, `size`), and what every download URL must start with; both needed | none |
 | `defaultServerAddress` | pre-filled server address | none |
 | `reportURL`, `reportHeaders` | https address told `{app, version, path, installed}` after start and every 6 hours | none (nothing is sent) |
@@ -56,5 +58,8 @@ Embedded at build time. Replace it (and the `emblem-*.png` pictures) to make you
     go test -race ./internal/...
     CGO_ENABLED=0 go test -tags purego .
     RBV_E2E_CHROME=/path/to/chromium CGO_ENABLED=0 go test -tags 'purego e2e' .   # real rbv + Chromium
+
+The update and end-to-end tests run the real `rbv` from `../server`, or from `RBV_SERVER_DIR`; without one they
+are skipped.
 
 The window code only runs on Windows; docking, hiding the browser and self-install need checking there by hand.

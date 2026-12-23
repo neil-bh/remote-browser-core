@@ -29,7 +29,7 @@ func TestUpdateFromTheServer(t *testing.T) {
 	dir := t.TempDir()
 	ssh := filepath.Join(dir, "ssh")
 	_ = os.WriteFile(ssh, []byte("#!/bin/sh\nfor a; do last=\"$a\"; done\nRBV_CLIENT_RELEASE='"+rel+"' exec sh -c \"$last\"\n"), 0o755)
-	rbvBin, _ := filepath.Abs("../server/bin/rbv")
+	rbvBin := serverRBV(t)
 
 	local := t.TempDir()
 	t.Setenv("LOCALAPPDATA", local)

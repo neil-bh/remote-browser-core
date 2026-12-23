@@ -121,6 +121,9 @@ environment wins.
 | `RBV_SERVER_HINT` | `user@your-server` | The `user@host` shown in setup instructions |
 | `RBV_USER_NAME` | `the user` | How messages refer to you |
 | `RBV_AGENT_NAME` | `Agent` | Name shown on the tab marker and in messages |
+| `RBV_CLIENT_RELEASE` | `client/build/release` | Folder `rbv client info\|get` serves the app build from (use an absolute path; `~` is not expanded) |
+
+The app has its own setting for the agent's name (`agentName`, below), fixed when it is built.
 
 Environment only:
 
@@ -129,7 +132,6 @@ Environment only:
 | `RBV_PORT` | `9222` | The server end of the tunnel |
 | `RBV_ASK_WAIT` | `120` | Seconds to wait for an answer to the permission prompt |
 | `RBV_PLUGIN_DIR` | `~/.config/rbv/plugins` | Where plugins are looked for first |
-| `RBV_CLIENT_RELEASE` | `client/build/release` | Where `rbv client` finds the app build |
 | `RBV_DAEMON_IDLE_SECS` | `600` | The warm daemon exits after this long idle |
 | `RBV_DAEMON_SOCK` | in a private runtime directory | The daemon's socket |
 | `RBV_NO_DAEMON` | unset | Set to `1` to connect directly every time |
@@ -142,11 +144,15 @@ A plugin cannot replace a built-in command. It receives the remaining arguments,
 `RBV_HOME` (the `server/` directory), `RBV_PORT`, `RBV_SERVER_HINT`, `RBV_USER_NAME`, `RBV_AGENT_NAME`.
 Its exit code is passed back. Installed plugins are listed by `rbv help`.
 
+A plugin can describe itself there with a comment line among its first five lines:
+`# rbv-plugin: <description>`. `rbv help` only reads it as text, never runs the file, shows at most 80 characters
+without control characters, and shows just the name for a binary or unreadable file.
+
 Example, saved as `~/.config/rbv/plugins/rbv-mobile` and made executable:
 
 ```bash
 #!/usr/bin/env bash
-# rbv mobile <url> [out.png]: screenshot a page at phone size
+# rbv-plugin: screenshot a page at phone size (rbv mobile <url> [out.png])
 set -euo pipefail
 url="${1:?usage: rbv mobile <url> [out.png]}"
 out="${2:-mobile.png}"
@@ -162,9 +168,10 @@ Settings fixed at build time live in `client/build/brand.json`. Every field may 
 | Field | Use |
 |---|---|
 | `publisher` | Shown in Add/Remove Programs, the exe's details and About |
+| `agentName` | How the app names the agent in prompts, menus and lists (e.g. `Claude`); empty means "the agent" |
 | `startMenuFolder` | Start menu folder; empty puts the shortcut at the top level |
 | `appID` | The Add/Remove Programs key (default `RBVControl`) |
-| `instanceID` | Name of the single-instance lock |
+| `instanceID` | Name of the single-instance lock and the Windows manifest identity (letters, digits, `.`, `-`, `_`) |
 | `updateManifestURL` | A `latest.json` for published builds; empty means updates come only from your server |
 | `updateAssetPrefix` | Every download URL in that manifest must start with this |
 | `defaultServerAddress` | Pre-filled server address |

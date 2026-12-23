@@ -20,7 +20,8 @@ if (!e.length || e[0].version !== v) bad("the newest entry must be " + v + " (ad
 CGO_ENABLED=0 go test -count=1 -tags purego . ./internal/...
 mkdir -p build
 
-# Icon and version resource. The icon is generated once from build/appicon.png. The publisher comes from build/brand.json.
+# Icon and version resource. The icon is generated once from build/appicon.png. The publisher and the manifest's
+# identity come from build/brand.json.
 if [[ ! -f build/windows/icon.ico ]]; then
   "$WAILS3" generate icons -input build/appicon.png -windowsfilename build/windows/icon.ico
 fi
@@ -29,13 +30,14 @@ const fs = require("fs"), pub = JSON.parse(fs.readFileSync("build/brand.json", "
 const text = fs.readFileSync("build/windows/info.json", "utf8");
 fs.writeFileSync("build/windows/info.generated.json", text.split("PUBLISHER_PLACEHOLDER").join(JSON.stringify(pub).slice(1, -1)).split("VERSION_PLACEHOLDER").join(process.argv[1]));
 ' "$VERSION"
+node scripts/manifest.js build/brand.json build/windows/wails.exe.manifest build/windows/wails.exe.generated.manifest
 "$WAILS3" generate syso -arch amd64 -icon build/windows/icon.ico \
-  -manifest build/windows/wails.exe.manifest -info build/windows/info.generated.json \
+  -manifest build/windows/wails.exe.generated.manifest -info build/windows/info.generated.json \
   -out rsrc_windows_amd64.syso
 
 GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath \
   -ldflags "-s -w -H=windowsgui -X main.version=${VERSION}" -o "$OUT" .
-rm -f rsrc_windows_amd64.syso build/windows/info.generated.json
+rm -f rsrc_windows_amd64.syso build/windows/info.generated.json build/windows/wails.exe.generated.manifest
 sha256sum "$OUT"
 
 # The release the app's updater fetches over SSH (`rbv client info|get`): the exe first, then its description, each

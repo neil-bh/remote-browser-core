@@ -29,7 +29,7 @@ func TestE2EPermissionWithRealRbv(t *testing.T) {
 	if chrome == "" {
 		t.Skip("RBV_E2E_CHROME not set")
 	}
-	rbvBin, _ := filepath.Abs("../server/bin/rbv")
+	rbvBin := serverRBV(t)
 	port := freePort(t)
 	prof := t.TempDir()
 	ctx, cancel := context.WithCancel(context.Background())
