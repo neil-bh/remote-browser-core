@@ -1,5 +1,21 @@
 # Contributing
 
+Thank you for helping. This is a small project, and small, well-tested changes are welcome most. You do not need
+to ask before fixing a bug or improving the docs; for something larger, or anything that touches
+[the contract](#the-contract), open an idea issue or a thread in
+[Discussions](https://github.com/neil-bh/remote-browser-view/discussions) first, so nobody builds something
+that cannot be merged. Please read the [Code of Conduct](CODE_OF_CONDUCT.md). Questions go to
+[SUPPORT.md](SUPPORT.md).
+
+## Where help is wanted
+
+- **A client for macOS or Linux.** The app is Windows only today.
+- **More ways to drive a tab** (typing, key presses, waiting for an element), each with a test.
+- **Testing on other setups**: other Linux distributions, containers, Chrome as well as Edge. The setup report
+  issue form is for exactly this.
+- **Docs**: anything that confused you is worth a pull request.
+- **Plugins**: they live in your own repository; show them in Discussions or with the plugin issue form.
+
 ## Before a pull request
 
 ```bash
@@ -15,6 +31,22 @@ Some client tests run the real `rbv` of the server half. They look in `RBV_SERVE
 default `../server`, a relative value counts from `client/`) and are skipped, with a message, if it is not there.
 `tools/check` passes it, so you only set it when `client/` has been copied away from `server/`.
 
+## Pull requests
+
+- One logical change per pull request, with a test for a change in behaviour. The pull request template has the
+  checklist.
+- Update the docs and add a line under "Unreleased" in `CHANGELOG.md` when behaviour, a command or a setting
+  changes.
+- Behaviour that only Windows can show (docking, hiding the browser, self-install) needs a note on how you
+  checked it.
+- Commit messages say what and why, in the present tense. LF line endings and two-space indents
+  (`.editorconfig` sets these; Go files use `gofmt`).
+
+## Licence of contributions
+
+By contributing you agree that your contribution is licensed under the [MIT licence](LICENSE) of this
+repository. You keep your copyright; the project's notice is "RBV contributors".
+
 ## Third-party notices
 
 `THIRD_PARTY_NOTICES.md` is generated: after changing a dependency run `tools/notices` and commit the result.
@@ -27,7 +59,8 @@ unlicensed code.
 For the maintainer. Builds are **unsigned**.
 
 1. Through a pull request: bump `VERSION`, add the matching newest entry to `client/CHANGELOG.json` (and bump
-   the version in `server/package.json` and its lock file), and merge.
+   the version in `server/package.json` and its lock file), move "Unreleased" in `CHANGELOG.md` under the new
+   version, and merge.
 2. On an up-to-date, clean `main`: `tools/release`. It runs `tools/check --full`, builds the exe (`WAILS3` and
    `GO_BIN` name the tools if they are not on `PATH`), writes `releases/latest.json` and collects the release
    assets (exe, notices, licence) with release notes. `tools/release --dry-run` runs the checks and prints the

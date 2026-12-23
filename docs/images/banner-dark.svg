@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="320" viewBox="0 0 1280 320" role="img" aria-labelledby="t d">
+<title id="t">Remote Browser View (RBV)</title><desc id="d">A browser window with an eye in it beside the name Remote Browser View and the words Let your remote coding agent see the web. On the right, a browser tab with a red border and a label showing that an agent is attached.</desc>
+<style>
+.glow{transform-origin:center;transform-box:fill-box;animation:pulse 7s ease-in-out infinite}
+.logo{transform-origin:center;transform-box:fill-box;animation:beat 7s ease-in-out infinite}
+.mk{animation:mk 7s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:.3;transform:scale(1)}50%{opacity:.6;transform:scale(1.12)}}
+@keyframes beat{0%,100%{transform:scale(1)}50%{transform:scale(1.04)}}
+@keyframes mk{0%,12%{opacity:0}28%,88%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.glow,.logo,.mk{animation:none}}
+</style>
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1c100a"/><stop offset="1" stop-color="#2e170c"/></linearGradient></defs>
+<rect width="1280" height="320" fill="url(#g)"/>
+<circle class="glow" cx="170" cy="160" r="105" fill="#fb923c" opacity=".45"/>
+<g class="logo"><g transform="translate(64.4 54.4) scale(4.4)"><rect x="6" y="9" width="36" height="30" rx="6" fill="#fb923c"/><circle cx="12.2" cy="14.6" r="1.5" fill="#2a1206"/><circle cx="17" cy="14.6" r="1.5" fill="#2a1206" opacity=".7"/><path d="M12 28.2c3.4-5.2 7.3-7.8 12-7.8s8.6 2.6 12 7.8c-3.4 5.2-7.3 7.8-12 7.8s-8.6-2.6-12-7.8z" fill="#2a1206"/><circle cx="24" cy="28.2" r="4.3" fill="#fb923c"/><circle cx="25.5" cy="26.7" r="1.3" fill="#2a1206"/></g></g>
+<text x="320" y="158" style="font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;font-size:54px;font-weight:700" textLength="580" lengthAdjust="spacingAndGlyphs" fill="#fff4ea">Remote Browser View</text>
+<text x="323" y="208" style="font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;font-size:27px" fill="#dcb59c">Let your remote coding agent see the web</text>
+<rect x="952" y="62" width="272" height="196" rx="14" fill="#3a1f11" stroke="#70401f" stroke-width="2"/>
+<circle cx="974" cy="84" r="5" fill="#70401f"/><circle cx="992" cy="84" r="5" fill="#70401f"/><circle cx="1010" cy="84" r="5" fill="#70401f"/>
+<rect x="1034" y="74" width="168" height="20" rx="10" fill="#5a3119"/>
+<path d="M952 106h272" stroke="#70401f" stroke-width="2"/>
+<rect x="974" y="124" width="96" height="26" rx="6" fill="#fb923c" opacity=".85"/>
+<rect x="974" y="168" width="150" height="10" rx="5" fill="#5a3119"/><rect x="974" y="188" width="196" height="10" rx="5" fill="#5a3119"/><rect x="974" y="208" width="120" height="10" rx="5" fill="#5a3119"/>
+<g class="mk"><rect x="955" y="65" width="266" height="190" rx="11" fill="none" stroke="#ef4444" stroke-width="5"/>
+<rect x="1112" y="120" width="94" height="30" rx="15" fill="#ef4444"/><circle cx="1129" cy="135" r="5" fill="#ffffff"/><text x="1140" y="141" style="font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;font-size:16px;font-weight:700" fill="#ffffff">Agent</text></g>
+<path d="M1148 190v40l10-9 7 16 8-4-7-15h13z" fill="#fff4ea" stroke="#3a1f11" stroke-width="2.5" stroke-linejoin="round"/>
+</svg>
