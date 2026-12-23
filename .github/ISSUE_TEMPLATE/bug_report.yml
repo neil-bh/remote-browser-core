@@ -1,0 +1,59 @@
+name: Bug report
+description: Something in the rbv command, the RBV Control app or the tools does not work as documented.
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This issue is public. Remove private hostnames, IP addresses, user names, page addresses, tokens and
+        anything read from a signed-in page before you post. Security problems go through SECURITY.md, not here.
+  - type: dropdown
+    id: part
+    attributes:
+      label: Which half
+      options:
+        - Server (the rbv command)
+        - Client (the RBV Control app)
+        - The live link between them
+        - Build or tools
+        - Documentation
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: rbv version
+      description: The output of `rbv version`, and the app's version if the app is involved.
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating systems
+      description: The server's (for example Ubuntu 24.04) and, for the live link, the laptop's Windows version and browser (Edge or Chrome).
+    validations:
+      required: true
+  - type: input
+    id: command
+    attributes:
+      label: Command and exit code
+      description: The rbv command you ran and its exit code (`echo $?`). 4 = cannot reach the browser, 5 = wall, 6 = refused.
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected, and what happened
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of rbv doctor
+      description: Paste the output of `rbv doctor` (and `rbv tunnel status` for a live-link problem). Remove private hostnames, addresses and user names first.
+      render: text

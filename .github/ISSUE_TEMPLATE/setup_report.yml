@@ -1,0 +1,46 @@
+name: Setup report
+description: Tell us how RBV behaves on a server, desktop or browser we have not tested, or ask for one to be supported.
+title: "[setup] "
+labels: ["setup"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Reports from other setups are some of the most useful help there is, including "it just works".
+        This issue is public: remove private hostnames, IP addresses and user names.
+  - type: input
+    id: server
+    attributes:
+      label: Server
+      description: The distribution and version, the Node.js version, and whether it is a container, VM or a real machine.
+    validations:
+      required: true
+  - type: input
+    id: laptop
+    attributes:
+      label: Laptop and browser (live link only)
+      description: For example Windows 11 with Edge. Say so if you used a plain `ssh -R` without the app.
+  - type: input
+    id: version
+    attributes:
+      label: rbv version
+      description: The output of `rbv version`.
+  - type: dropdown
+    id: result
+    attributes:
+      label: What happened
+      options:
+        - It works
+        - It partly works
+        - It does not install
+        - It installs but a command fails
+        - I would like it supported
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Details
+      description: What you tried, what you saw, and anything that helps someone else reproduce it. The output of `rbv doctor` helps, with private names removed.
+    validations:
+      required: true

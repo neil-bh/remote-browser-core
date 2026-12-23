@@ -60,5 +60,14 @@ and does not run it.
 
 ## Reporting a vulnerability
 
-Please report privately, through a **GitHub security advisory** on this repository (Security tab, "Report a
-vulnerability"). Do not open a public issue for it.
+Please report privately, through a
+[GitHub security advisory](https://github.com/neil-bh/remote-browser-view/security/advisories/new) on this
+repository (Security tab, "Report a vulnerability"). Do not open a public issue for it. Say which half is
+affected (the `rbv` command or the RBV Control app), the version (`rbv version`) and how to reproduce it.
+
+Only the newest release is supported with fixes while the project is below 1.0. This is a small project looked
+after in spare time: expect a first answer within about a week. Anything that lets a connection past the
+permission gate without the user's answer, or that reaches the debugging port from outside localhost, is treated
+as the most serious kind.
+
+For everything that is not a vulnerability, see [SUPPORT.md](SUPPORT.md).

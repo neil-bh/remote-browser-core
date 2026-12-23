@@ -1,0 +1,45 @@
+name: Feature or idea
+description: Propose a change, a new command or a platform you would like supported.
+title: "[idea] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for thinking about this. Read the Status and roadmap section of the README first. Two things will
+        not be accepted: stealth or wall evasion, and anything that bypasses or weakens the permission gate (see
+        SECURITY.md). Something specific to one site or one setup is usually best as a plugin.
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem, from your or your agent's point of view
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What you would like to see
+    validations:
+      required: true
+  - type: dropdown
+    id: part
+    attributes:
+      label: Which half
+      options:
+        - Server (the rbv command)
+        - Client (the RBV Control app)
+        - A client for another desktop (macOS, Linux)
+        - A plugin
+        - Documentation
+        - Not sure
+  - type: textarea
+    id: contract
+    attributes:
+      label: Does it touch the contract?
+      description: Command names and arguments, exit codes, the plugin rule or the configuration keys (see CONTRIBUTING.md). Say which.
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Would you like to build it?
+      options:
+        - label: I would like to work on this myself
