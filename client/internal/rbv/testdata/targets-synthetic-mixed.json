@@ -1,0 +1,6 @@
+[
+  {"description": "", "devtoolsFrontendUrl": "", "id": "A1B2C3", "title": "Example Design", "type": "page", "url": "https://example.com/design", "webSocketDebuggerUrl": "ws://127.0.0.1:9222/devtools/page/A1B2C3"},
+  {"description": "", "devtoolsFrontendUrl": "", "id": "SW0001", "title": "sw.js", "type": "service_worker", "url": "https://example.test/sw.js", "webSocketDebuggerUrl": "ws://127.0.0.1:9222/devtools/page/SW0001"},
+  {"description": "", "devtoolsFrontendUrl": "", "id": "D9E8F7", "title": "DevTools", "type": "other", "url": "devtools://devtools/bundled/inspector.html", "webSocketDebuggerUrl": ""},
+  {"description": "", "devtoolsFrontendUrl": "", "id": "P0P0P0", "title": "Home Assistant", "type": "page", "url": "http://homeassistant.local:8123/lovelace", "webSocketDebuggerUrl": "ws://127.0.0.1:9222/devtools/page/P0P0P0"}
+]

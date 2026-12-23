@@ -1,0 +1,35 @@
+# Node
+node_modules/
+server/out/
+server/profiles/
+*.log
+
+# Go and app build output
+*.test
+*.out
+*.exe
+*.syso
+client/build/release/
+client/build/windows/info.generated.json
+client/config.json
+
+# local agent and MCP settings (may hold keys)
+.mcp.json
+.claude/
+
+# secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.ppk
+id_rsa
+id_ed25519
+.netrc
+secrets/
+.secrets/

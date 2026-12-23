@@ -1,0 +1,29 @@
+[
+  {
+    "description": "",
+    "devtoolsFrontendUrl": "",
+    "id": "SCRUBBED000",
+    "title": "scrubbed background_page 0",
+    "type": "background_page",
+    "url": "https://example.test/background_page/0",
+    "webSocketDebuggerUrl": "ws://127.0.0.1:9222/devtools/page/SCRUBBED000"
+  },
+  {
+    "description": "",
+    "devtoolsFrontendUrl": "",
+    "id": "SCRUBBED001",
+    "title": "scrubbed page 1",
+    "type": "page",
+    "url": "https://example.test/page/1",
+    "webSocketDebuggerUrl": "ws://127.0.0.1:9222/devtools/page/SCRUBBED001"
+  },
+  {
+    "description": "",
+    "devtoolsFrontendUrl": "",
+    "id": "SCRUBBED002",
+    "title": "scrubbed service_worker 2",
+    "type": "service_worker",
+    "url": "https://example.test/service_worker/2",
+    "webSocketDebuggerUrl": "ws://127.0.0.1:9222/devtools/page/SCRUBBED002"
+  }
+]

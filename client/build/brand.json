@@ -1,0 +1,11 @@
+{
+  "publisher": "RBV Control contributors",
+  "startMenuFolder": "",
+  "appID": "RBVControl",
+  "instanceID": "io.github.neil-bh.rbv-control",
+  "updateManifestURL": "",
+  "updateAssetPrefix": "",
+  "defaultServerAddress": "",
+  "reportURL": "",
+  "reportHeaders": {}
+}

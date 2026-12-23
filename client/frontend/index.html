@@ -1,0 +1,2379 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>RBV Control</title>
+<style>
+  /* Standard Windows look: system font, flat controls with the Windows accent, a navigation rail on the left and a
+     status bar along the bottom. The menu bar (Connection, File, View, Tools, Help) is the window's own. */
+  /* One warm look for every page (it began as Home's): paper neutrals, white cards, clay for the current choice. */
+  :root { --bg:#f6f5f1; --panel:#ffffff; --panel2:#f1efe9; --line:#e0ddd4; --line2:#efece6; --text:#1c1b18; --muted:#6e6a62;
+          --input:#ffffff; --btn:#ffffff; --btnline:#d8d4ca; --accent:#c2613f; --accent2:#a9512f; --sel:rgba(194,97,63,.11); --selline:rgba(194,97,63,.38);
+          --ok:#2e7d4f; --okbg:#e3f1e8; --bad:#b3261e; --badbg:#fbe9e7; --warn:#9a6400; --warnbg:#fbf0d9; --teal:#0d7c74; --tealbg:#d6f2ef;
+          --off:#8d887e; --offbg:#ecebe5; --rail:#efede7; --onaccent:#ffffff; color-scheme: light; }
+  :root[data-theme="dark"] { --bg:#161614; --panel:#22211e; --panel2:#2a2925; --line:#3a3833; --line2:#2e2c28; --text:#f3f0e8;
+          --muted:#aaa59a; --input:#1b1a17; --btn:#2a2925; --btnline:#46433c; --accent:#e3896a; --accent2:#cf7656; --sel:rgba(227,137,106,.15);
+          --selline:rgba(227,137,106,.45); --ok:#74c69d; --okbg:#1c3327; --bad:#f4877d; --badbg:#3d2321; --warn:#f0b65a; --warnbg:#3a2f1a;
+          --teal:#5fd4c8; --tealbg:#173b38; --off:#8f8a80; --offbg:#2a2925; --rail:#1b1a17; --onaccent:#2a120a; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:13px/1.4 "Segoe UI Variable Text","Segoe UI", system-ui, sans-serif; background:var(--bg); color:var(--text);
+         height:100vh; display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:auto auto minmax(0,1fr) auto; overflow:hidden; user-select:none; }
+  h2 { font-size:13px; font-weight:600; margin:0; }
+  h1 { font-size:20px; font-weight:600; margin:0; }
+  .group { border:1px solid var(--line); border-radius:6px; padding:10px; display:grid; gap:8px; background:var(--panel); }
+  .group > .caption, .caption { font-weight:600; }
+  button { background:var(--btn); color:var(--text); border:1px solid var(--btnline); border-radius:4px; padding:5px 12px; cursor:pointer; font:inherit; min-width:72px; }
+  button:hover { background:var(--panel2); }
+  button:active { opacity:.85; }
+  button:disabled { color:#9a9a9a; opacity:.6; cursor:default; }
+  button { border-radius:7px; }
+  button.primary { background:var(--accent); border-color:var(--accent2); color:var(--onaccent); }
+  button.primary:hover { background:var(--accent2); }
+  button.primary:disabled, button:disabled { background:var(--panel2); border-color:var(--line); color:var(--muted); opacity:.55; }
+  button.danger { color:var(--bad); }
+  button.small { padding:3px 9px; min-width:0; font-size:12px; }
+  button.big { padding:8px 22px; font-size:14px; font-weight:600; }
+  button.link { background:none; border:none; color:var(--accent); padding:0; min-width:0; text-decoration:underline; }
+  button.tabbtn { background:none; border:none; border-bottom:2px solid transparent; border-radius:0; padding:6px 10px; min-width:0; }
+  button.tabbtn.on { border-bottom-color:var(--accent); font-weight:600; }
+  input, select, textarea { font:inherit; color:var(--text); background:var(--input); border:1px solid var(--btnline); border-radius:7px; padding:5px 8px; width:100%; user-select:text; }
+  input[type=checkbox], input[type=radio] { width:auto; }
+  select { background-color:var(--input); color:var(--text); }
+  option, optgroup { background-color:var(--panel); color:var(--text); }
+  input:focus, select:focus, textarea:focus { outline:2px solid var(--accent); outline-offset:-1px; border-color:var(--accent); }
+  label.check { display:flex; gap:8px; align-items:flex-start; }
+  label.check input { margin-top:3px; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .grow { flex:1; min-width:0; }
+  .meta { color:var(--muted); font-size:12px; word-break:break-word; }
+  .mono { font:12px/1.5 Consolas, "Cascadia Mono", monospace; }
+  .dot { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:6px; vertical-align:middle; background:var(--bad); flex:none; }
+  .dot.ok { background:var(--ok); }
+  .dot.warn { background:#e0a800; }
+  .dot.teal { background:var(--teal); }
+  .dot.off { background:var(--off); }
+  .list { border:1px solid var(--line); background:var(--panel); overflow:auto; min-height:40px; }
+  .item { padding:7px 9px; border-bottom:1px solid var(--line2); outline:none; }
+  .item:hover { background:var(--panel2); }
+  .item.sel { background:var(--sel); box-shadow: inset 0 0 0 1px var(--selline); }
+  .item .title { font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .item .url { color:var(--muted); font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .item .actions { margin-top:6px; display:flex; gap:6px; }
+  .empty { padding:10px; color:var(--muted); }
+
+  /* the app bar and the page tabs: always at the top, on every page */
+  #appbar { grid-row:1; display:flex; align-items:center; gap:10px; padding:12px 18px 8px; background:var(--bg); }
+  #appbar .wordmark { display:flex; align-items:center; gap:9px; font-weight:600; letter-spacing:.01em; }
+  #appbar .wordmark img { width:22px; height:22px; border-radius:6px; }
+  #appbar .wordmark small { font-weight:400; color:var(--h-faint); font-size:12px; }
+  nav { grid-row:2; display:flex; align-items:center; gap:2px; padding:0 14px 8px; background:var(--bg); border-bottom:1px solid var(--line); overflow-x:auto; scrollbar-width:none; }
+  nav::-webkit-scrollbar { display:none; }
+  nav button { position:relative; flex:none; display:inline-flex; align-items:center; gap:7px; background:none; border:1px solid transparent; border-radius:999px; padding:6px 12px; min-width:0; font-size:12.5px; color:var(--muted); }
+  nav button svg { width:16px; height:16px; stroke:currentColor; fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+  nav button:hover { background:var(--panel2); color:var(--text); }
+  nav button.on { background:var(--panel); border-color:var(--line); color:var(--accent); font-weight:600; box-shadow:0 1px 2px rgba(28,25,20,.06); }
+  nav .ndot { position:absolute; top:3px; left:20px; width:8px; height:8px; border-radius:50%; border:2px solid var(--bg); background:var(--off); }
+  nav .badge { position:absolute; top:-2px; right:-2px; background:var(--bad); color:#fff; border-radius:8px; font-size:10px; padding:0 5px; line-height:15px; display:none; }
+  body.home footer { display:none; }
+  body.home > main { grid-row:3 / 5; }
+
+  main { grid-row:3; min-width:0; min-height:0; overflow:hidden; position:relative; }
+  .page { position:absolute; inset:0; display:none; overflow:auto; }
+  .page.on { display:block; }
+  .pad { padding:18px 22px; display:flex; flex-direction:column; gap:14px; max-width:1180px; }
+
+  /* Connection page */
+  .hero { display:flex; gap:16px; align-items:center; border-radius:8px; padding:16px 18px; border:1px solid var(--line); background:var(--panel); }
+  .hero .orb { width:46px; height:46px; border-radius:50%; flex:none; display:grid; place-items:center; background:var(--offbg); }
+  .hero .orb span { width:20px; height:20px; border-radius:50%; background:var(--off); }
+  .hero.v-ok { background:var(--okbg); border-color:transparent; } .hero.v-ok .orb span { background:var(--ok); } .hero.v-ok .orb { background:rgba(255,255,255,.55); }
+  .hero.v-partial { background:var(--warnbg); border-color:transparent; } .hero.v-partial .orb span { background:#e0a800; } .hero.v-partial .orb { background:rgba(255,255,255,.55); }
+  .hero.v-problem { background:var(--badbg); border-color:transparent; } .hero.v-problem .orb span { background:var(--bad); } .hero.v-problem .orb { background:rgba(255,255,255,.55); }
+  :root[data-theme="dark"] .hero .orb { background:rgba(0,0,0,.25) !important; }
+  .hero.v-partial .orb span, .hero.v-ok .orb span { animation: pulse 2.4s ease-in-out infinite; }
+  @keyframes pulse { 0%,100% { transform:scale(1); opacity:1 } 50% { transform:scale(.82); opacity:.75 } }
+  .hero .ttl { font-size:17px; font-weight:600; }
+  /* the link map: the three places as round stations on one line, joined by rails. A rail turns green when that link is
+     up; while bytes really flow (counted by the app's relay) light runs along it and beads travel each way: green
+     towards the server (pages, screenshots), teal towards the browser (the agent's commands). It stays one row at any
+     width. */
+  .linkmap { border:1px solid var(--line); border-radius:12px; background:var(--panel); padding:18px 18px 12px; }
+  .lm-row { display:grid; grid-template-columns:auto minmax(28px,1fr) auto minmax(28px,1fr) auto; align-items:start; }
+  .lm-node { display:flex; flex-direction:column; align-items:center; text-align:center; gap:2px; width:116px; position:relative; z-index:1; }
+  .lm-orb { --c:var(--off); width:56px; height:56px; border-radius:50%; display:grid; place-items:center; margin-bottom:6px;
+            background:var(--panel2); border:2px solid var(--line); color:var(--muted);
+            transition:border-color .35s, box-shadow .35s, color .35s, background .35s; }
+  .lm-orb svg { width:26px; height:26px; }
+  .lm-node[data-st] .lm-orb { border-color:var(--c); color:var(--c); background:color-mix(in srgb, var(--c) 10%, var(--panel));
+                              box-shadow:0 0 0 5px color-mix(in srgb, var(--c) 13%, transparent); }
+  .lm-node[data-st="ok"] .lm-orb { --c:var(--ok); } .lm-node[data-st="warn"] .lm-orb { --c:var(--warn); }
+  .lm-node[data-st="bad"] .lm-orb { --c:var(--bad); } .lm-node[data-st="teal"] .lm-orb { --c:var(--teal); }
+  .lm-node[data-st="off"] .lm-orb { --c:var(--off); box-shadow:none; background:var(--panel2); border-color:var(--line); color:var(--muted); }
+  .lm-node b { font-size:12.5px; font-weight:600; line-height:1.25; }
+  .lm-node small { font-size:11.5px; color:var(--muted); line-height:1.25; }
+  .lm-node[data-st="ok"] small { color:var(--ok); } .lm-node[data-st="warn"] small { color:var(--warn); }
+  .lm-node[data-st="bad"] small { color:var(--bad); } .lm-node[data-st="teal"] small { color:var(--teal); }
+  /* the rail runs from orb edge to orb edge, level with the orbs' centres */
+  .lm-link { position:relative; height:56px; margin:0 -32px; }
+  .lm-rail { position:absolute; left:0; right:0; top:calc(50% - 4px); height:8px; border-radius:99px; overflow:hidden; background:var(--line2);
+             box-shadow:inset 0 0 0 1px var(--line); transition:background .4s, box-shadow .4s; }
+  .lm-link.live .lm-rail { background:color-mix(in srgb, var(--ok) 55%, var(--panel)); box-shadow:none; }
+  .lm-link.flowing .lm-rail { background:linear-gradient(90deg, var(--ok) 0%, color-mix(in srgb, var(--ok) 45%, #fff) 25%, var(--ok) 50%,
+                              color-mix(in srgb, var(--ok) 45%, #fff) 75%, var(--ok) 100%); background-size:200% 100%;
+                              animation:lm-run 1.6s linear infinite; }
+  @keyframes lm-run { from { background-position:0 0 } to { background-position:-200% 0 } }
+  .lm-bead { position:absolute; top:1px; width:6px; height:6px; border-radius:50%; background:#fff; pointer-events:none; }
+  .lm-bead.r { left:0; box-shadow:0 0 0 1.5px var(--ok), 0 0 8px 1px var(--ok); animation:lm-r .7s cubic-bezier(.45,0,.55,1) forwards; }
+  .lm-bead.l { right:0; box-shadow:0 0 0 1.5px var(--teal), 0 0 8px 1px var(--teal); animation:lm-l .7s cubic-bezier(.45,0,.55,1) forwards; }
+  @keyframes lm-r { from { left:0; opacity:0 } 12% { opacity:1 } 88% { opacity:1 } to { left:calc(100% - 6px); opacity:0 } }
+  @keyframes lm-l { from { right:0; opacity:0 } 12% { opacity:1 } 88% { opacity:1 } to { right:calc(100% - 6px); opacity:0 } }
+  .lm-cap { margin-top:12px; padding-top:10px; border-top:1px solid var(--line2); justify-content:center; }
+  @media (prefers-reduced-motion: reduce) { .lm-bead { display:none; } .lm-link.flowing .lm-rail { animation:none; } }
+  body.narrow .linkmap { padding:14px 10px 10px; border-radius:12px; }
+  body.narrow .lm-node { width:78px; }
+  body.narrow .lm-orb { width:44px; height:44px; margin-bottom:5px; }
+  body.narrow .lm-orb svg { width:21px; height:21px; }
+  body.narrow .lm-link { height:44px; margin:0 -18px; }
+  body.narrow .lm-rail { height:6px; top:calc(50% - 3px); } body.narrow .lm-bead { top:0; }
+  body.narrow .lm-node b { font-size:11.5px; } body.narrow .lm-node small { font-size:10.5px; }
+  /* the three cards under the map */
+  .pipe { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:12px; align-items:stretch; }
+  @media (max-width: 1060px) { .pipe { grid-template-columns:1fr; } }
+  #cardTunnel.attached { border-color:var(--teal); box-shadow:0 0 0 1px var(--teal) inset; }
+  .traffic { display:flex; gap:12px; font-size:12px; font-variant-numeric:tabular-nums; color:var(--muted); min-height:16px; flex-wrap:wrap; }
+  .traffic b { font-weight:600; color:var(--text); }
+  .traffic .tr-r b { color:var(--ok); } .traffic .tr-l b { color:var(--teal); }
+  /* Connection › Recent log: time and source over the text, so it reads at any width */
+  .mini { display:flex; flex-direction:column; }
+  .mlg { padding:5px 0; border-bottom:1px solid var(--line2); font-size:12px; user-select:text; }
+  .mlg:last-child { border-bottom:none; }
+  .mlg .mh { display:flex; gap:8px; color:var(--muted); font-size:11px; }
+  .mlg .mh b { font-weight:600; text-transform:uppercase; letter-spacing:.04em; font-size:10px; padding:1px 6px; border-radius:6px; background:var(--panel2); }
+  .mlg .mt { word-break:break-word; }
+  .mlg.l-warn .mt { color:var(--warn); } .mlg.l-error .mt { color:var(--bad); }
+  .card { border:1px solid var(--line); border-radius:8px; background:var(--panel); padding:12px 14px; display:flex; flex-direction:column; gap:8px; min-width:0; }
+  .card .where { font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  .card .state { font-size:15px; font-weight:600; display:flex; align-items:center; }
+  .card .facts { display:grid; grid-template-columns: auto 1fr; gap:2px 10px; font-size:12px; }
+  .card .facts dt { color:var(--muted); } .card .facts dd { margin:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .card .actions { margin-top:auto; display:flex; gap:6px; flex-wrap:wrap; }
+  .fix { border-radius:8px; padding:12px 14px; background:var(--badbg); border:1px solid transparent; display:none; gap:8px; }
+  .two { display:grid; grid-template-columns: 1fr 1fr; gap:14px; }
+  .timeline { max-height:260px; overflow:auto; }
+  .tl { display:flex; gap:10px; padding:4px 0; border-bottom:1px solid var(--line2); font-size:12px; }
+  .tl .t { color:var(--muted); width:62px; flex:none; font-variant-numeric:tabular-nums; }
+  .mini { max-height:260px; min-height:120px; overflow:auto; }
+
+  /* Browsers page: the browsers and their tabs, then a page's console (the live picture is on Home) */
+  #page-browsers.on { display:grid; grid-template-columns: minmax(290px, 360px) minmax(0, 1fr); overflow:hidden; }
+  body.narrow #page-browsers.on { display:flex; flex-direction:column; overflow:auto; }
+  body.narrow #page-browsers > section { border-right:none; border-bottom:1px solid var(--line); overflow:visible; flex:none; }
+  body.narrow #pane { min-height:460px; }
+  body.narrow #tabList { max-height:280px; }
+  .item.ep { display:flex; align-items:center; gap:8px; cursor:pointer; padding:6px 8px; }
+  .item.ep .dot { margin:0; }
+  .item.ep .grow { min-width:0; }
+  .item.ep button { flex:none; padding:1px 7px; }
+  .item.tab { padding:6px 9px; cursor:pointer; }
+  #tabList { min-height:120px; }
+  .sechead { display:flex; align-items:center; gap:8px; }
+  .sechead h2 { flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #page-browsers > section { background:var(--panel); border-right:1px solid var(--line); padding:12px; overflow:auto; min-height:0; display:flex; flex-direction:column; gap:10px; }
+  #page-browsers > section:last-of-type { border-right:none; }
+  #page-browsers .group { background:none; border-radius:4px; }
+  #logView { flex:1; min-height:0; overflow:auto; background:var(--panel); border:1px solid var(--line); font:12px/1.5 Consolas, "Cascadia Mono", monospace; padding:4px 0; user-select:text; }
+  .ln { padding:1px 8px; white-space:pre-wrap; word-break:break-word; border-bottom:1px solid var(--line2); }
+  .ln .k { color:var(--muted); margin-right:8px; }
+  .lv-error, .lv-exception, .lv-failed { color:var(--bad); }
+  .lv-warning, .lv-warn { color:var(--warn); }
+  .lv-request { color:var(--muted); }
+  .lv-response-ok { color:var(--ok); }
+  .lv-response-bad { color:var(--bad); }
+  #scriptOut { white-space:pre-wrap; font:12px/1.5 Consolas, "Cascadia Mono", monospace; background:var(--panel); border:1px solid var(--line); padding:6px 8px; min-height:34px; user-select:text; }
+
+  /* Server page */
+  #page-server.on, #page-logs.on { display:flex; flex-direction:column; }
+  .toolbar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; padding:12px 18px; border-bottom:1px solid var(--line); background:var(--panel); }
+  .chips { display:flex; gap:4px; flex-wrap:wrap; }
+  .lgActs { display:contents; }
+  /* Docked Logs: the source filters scroll on one row (faded edge), search sits beside the level, actions on one row. */
+  body.narrow #page-logs > .toolbar { display:grid; grid-template-columns:auto minmax(0,1fr); gap:6px; align-items:center; }
+  body.narrow #srcChips { grid-column:1/-1; flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; padding-right:24px;
+    -webkit-mask-image:linear-gradient(90deg,#000 85%,transparent); mask-image:linear-gradient(90deg,#000 85%,transparent); }
+  body.narrow #srcChips::-webkit-scrollbar { display:none; }
+  body.narrow #srcChips .chip { flex:none; }
+  body.narrow #lgFilter { width:100% !important; min-width:0; }
+  body.narrow #page-logs > .toolbar > .grow { display:none; }
+  body.narrow .lgActs { grid-column:1/-1; display:flex; gap:6px; align-items:center; }
+  body.narrow .lgActs .lgSp { flex:1; }
+  .narrowOnly { display:none; } body.narrow .narrowOnly { display:inline; } body.narrow .wideOnly { display:none; }
+  #logView .hint { height:100%; display:flex; align-items:center; justify-content:center; text-align:center; padding:24px;
+    color:var(--muted); font:13px/1.5 "Segoe UI Variable Text","Segoe UI", system-ui, sans-serif; user-select:none; }
+  .chip { border-radius:12px; padding:2px 10px; min-width:0; font-size:12px; }
+  .chip.on { background:var(--sel); border-color:var(--selline); font-weight:600; }
+  .term { flex:1; min-height:0; overflow:auto; background:#0c0c0c; color:#cccccc; padding:10px 14px; font:12.5px/1.5 Consolas, "Cascadia Mono", monospace; user-select:text; }
+  :root:not([data-theme="dark"]) .term { background:#1e1e1e; }
+  .term .cmd { color:#61d6d6; margin-top:8px; }
+  .term .cmd .ps { color:#16c60c; }
+  .term .out { white-space:pre-wrap; word-break:break-word; }
+  .term .exit { color:#767676; font-size:11.5px; }
+  .term .exit.bad { color:#e74856; }
+  .prompt { display:flex; gap:0; align-items:center; padding:10px 18px; background:var(--panel); border-top:1px solid var(--line); }
+  .prompt .pfx { font:13px Consolas, "Cascadia Mono", monospace; color:var(--muted); padding:6px 8px; border:1px solid #8a8a8a; border-right:none; border-radius:4px 0 0 4px; background:var(--panel2); }
+  .prompt input { border-radius:0 4px 4px 0; font-family:Consolas, "Cascadia Mono", monospace; }
+
+  /* Logs page */
+  #logs { flex:1; min-height:0; overflow:auto; background:var(--panel); font:12px/1.55 Consolas, "Cascadia Mono", monospace; user-select:text; }
+  .lg { display:grid; grid-template-columns: 70px 54px 74px 1fr; gap:8px; padding:1px 14px; border-bottom:1px solid var(--line2); }
+  .lg .t, .lg .lv, .lg .src { color:var(--muted); }
+  .lg .tx { white-space:pre-wrap; word-break:break-word; }
+  .lg.l-debug .tx { color:var(--muted); }
+  .lg.l-warn .lv, .lg.l-warn .tx { color:var(--warn); }
+  .lg.l-error .lv, .lg.l-error .tx { color:var(--bad); }
+  .lg.s-activity .tx { color:var(--teal); }
+
+  /* Settings page */
+  .settings { display:grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap:14px; }
+  .settings .group, .two .group { align-content:start; min-width:0; }
+  .two .group { grid-template-rows: auto auto 1fr; }
+  .settings .group, .two .group { grid-template-columns: minmax(0, 1fr); }
+  .field { display:grid; gap:3px; }
+  .field > span:first-child { font-weight:600; font-size:12px; }
+  .field .meta { font-size:11.5px; }
+  .inline { display:grid; grid-template-columns: 1fr 1fr; gap:10px; }
+  .keys .key { min-width:0; display:flex; gap:8px; align-items:center; border:1px solid var(--line2); border-radius:4px; padding:5px 8px; }
+  .keys .key code { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:11.5px Consolas, monospace; }
+  .savebar { position:sticky; bottom:0; display:flex; gap:8px; align-items:center; padding:10px 0; background:var(--bg); border-top:1px solid var(--line); }
+
+  /* status bar */
+  footer { grid-row:4; display:flex; align-items:center; background:var(--bg); border-top:1px solid var(--line); font-size:12px; }
+  footer > div { padding:4px 10px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  footer > div + div { border-left:1px solid var(--line); }
+  footer .grow { flex:1; min-width:0; }
+  footer .brand { display:flex; align-items:center; gap:6px; font-weight:600; color:var(--muted); }
+  footer .brand img { width:18px; height:18px; border-radius:3px; }
+  footer #connPill { display:flex; align-items:center; cursor:pointer; }
+
+  /* toasts */
+  #toasts { position:fixed; right:16px; top:96px; display:flex; flex-direction:column; gap:8px; z-index:20; pointer-events:none; }
+  .toast { background:var(--panel); border:1px solid var(--line); border-left:4px solid var(--accent); border-radius:6px; padding:9px 12px; box-shadow:0 6px 18px rgba(0,0,0,.18); max-width:360px; animation: tin .18s ease-out; }
+  .toast.ok { border-left-color:var(--ok); } .toast.bad { border-left-color:var(--bad); } .toast.teal { border-left-color:var(--teal); }
+  @keyframes tin { from { transform:translateY(-8px); opacity:0 } to { transform:none; opacity:1 } }
+
+  .aboutmark { width:72px; height:72px; border-radius:8px; float:left; margin:0 14px 8px 0; }
+  dialog { background:var(--panel); color:var(--text); border:1px solid #9a9a9a; border-radius:8px; width:440px; padding:0; box-shadow:0 8px 24px rgba(0,0,0,.25); }
+  dialog::backdrop { background:rgba(0,0,0,.2); }
+  dialog .body { padding:16px 18px; display:grid; gap:10px; }
+  dialog .foot { display:flex; justify-content:flex-end; gap:8px; background:var(--bg); padding:12px 18px; border-top:1px solid var(--line); border-radius:0 0 8px 8px; }
+  dialog h3 { margin:0; font-size:15px; font-weight:600; }
+  dialog .sub { color:var(--muted); }
+  @media (max-width: 1060px) { .two { grid-template-columns:1fr; } }
+
+  /* ═══ HOME: the everyday screen ═══════════════════════════════════════════════════════════════════════════════════
+     Calm and premium: warm neutrals, one presence emblem whose colour and motion say what the agent is doing, a
+     three-way access control, and a plain-words activity list. Everything technical lives in Advanced. */
+  :root { --h-bg:#f6f5f1; --h-bg2:#ecebe5; --h-card:#ffffff; --h-line:rgba(28,25,20,.09); --h-line2:rgba(28,25,20,.05);
+          --h-text:#1c1b18; --h-muted:#6e6a62; --h-faint:#9a958b; --clay:#c2613f; --clay-soft:rgba(194,97,63,.12);
+          --h-ok:#2e7d4f; --h-ok-soft:rgba(46,125,79,.12); --h-warn:#b4761a; --h-warn-soft:rgba(180,118,26,.14);
+          --h-bad:#b3261e; --h-bad-soft:rgba(179,38,30,.10); --h-off:#8d887e; --h-off-soft:rgba(141,136,126,.14);
+          --h-shadow:0 1px 2px rgba(28,25,20,.05), 0 8px 28px rgba(28,25,20,.07); }
+  :root[data-theme="dark"] { --h-bg:#161614; --h-bg2:#1d1c19; --h-card:#22211e; --h-line:rgba(255,250,240,.09); --h-line2:rgba(255,250,240,.05);
+          --h-text:#f3f0e8; --h-muted:#aaa59a; --h-faint:#7d786e; --clay:#e3896a; --clay-soft:rgba(227,137,106,.14);
+          --h-ok:#74c69d; --h-ok-soft:rgba(116,198,157,.13); --h-warn:#f0b65a; --h-warn-soft:rgba(240,182,90,.14);
+          --h-bad:#f4877d; --h-bad-soft:rgba(244,135,125,.12); --h-off:#8f8a80; --h-off-soft:rgba(143,138,128,.14);
+          --h-shadow:0 1px 2px rgba(0,0,0,.3), 0 10px 30px rgba(0,0,0,.35); }
+  #home.on { display:flex; }
+  #home { flex-direction:column; overflow:auto; color:var(--h-text);
+          font-family:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+          background: radial-gradient(1100px 520px at 50% -140px, var(--glow, transparent), transparent 70%), linear-gradient(var(--h-bg), var(--h-bg2)); }
+  .hbtn { display:inline-flex; align-items:center; gap:7px; background:transparent; border:1px solid var(--h-line); color:var(--h-text);
+          border-radius:999px; padding:6px 13px; min-width:0; font:500 12.5px/1 inherit; transition:background .15s, border-color .15s; }
+  .hbtn:hover { background:var(--h-card); border-color:var(--h-line); }
+  .hbtn svg { width:15px; height:15px; stroke:currentColor; fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+  #home .col { width:100%; max-width:720px; margin:0 auto; padding:16px 22px 22px; display:flex; flex-direction:column; gap:16px; flex:1; }
+
+  .emblem { position:relative; width:112px; height:112px; display:grid; place-items:center; }
+  .emblem .halo { position:absolute; inset:0; border-radius:50%; background:var(--state-soft); transition:background .5s; }
+  .emblem .ring { position:absolute; inset:10px; border-radius:50%; border:1.5px solid var(--state); opacity:.35; transition:border-color .5s; }
+  .emblem .orbit { position:absolute; inset:2px; border-radius:50%; opacity:0; transition:opacity .4s;
+                   background:conic-gradient(from 0deg, transparent 0 70%, var(--state) 100%);
+                   -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px)); mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px)); }
+  .emblem .core { position:relative; width:58px; height:58px; border-radius:50%; background:var(--h-card); box-shadow:var(--h-shadow);
+                  display:grid; place-items:center; color:var(--state); transition:color .5s; }
+  .emblem .core svg { width:26px; height:26px; stroke:currentColor; fill:none; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
+  #home[data-s="working"] .emblem .orbit { opacity:1; animation:spin 1.6s linear infinite; }
+  #home[data-s="working"] .emblem .halo, #home[data-s="asking"] .emblem .halo { animation:breathe 2.2s ease-in-out infinite; }
+  #home[data-s="allowed"] .emblem .halo, #home[data-s="ready"] .emblem .halo { animation:breathe 5s ease-in-out infinite; }
+  @keyframes spin { to { transform:rotate(360deg) } }
+  @keyframes breathe { 0%,100% { transform:scale(1); opacity:1 } 50% { transform:scale(1.07); opacity:.7 } }
+  #home[data-s="working"] { --state:var(--clay); --state-soft:var(--clay-soft); --glow:var(--clay-soft); }
+  #home[data-s="allowed"] { --state:var(--h-ok); --state-soft:var(--h-ok-soft); --glow:var(--h-ok-soft); }
+  #home[data-s="ready"] { --state:var(--h-ok); --state-soft:var(--h-ok-soft); }
+  #home[data-s="asking"] { --state:var(--h-warn); --state-soft:var(--h-warn-soft); --glow:var(--h-warn-soft); }
+  #home[data-s="connecting"] { --state:var(--h-warn); --state-soft:var(--h-warn-soft); }
+  #home[data-s="problem"] { --state:var(--h-bad); --state-soft:var(--h-bad-soft); --glow:var(--h-bad-soft); }
+  #home[data-s="off"] { --state:var(--h-off); --state-soft:var(--h-off-soft); }
+  .presence h1 { font-family:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif; font-weight:600; letter-spacing:-.01em; margin:0; line-height:1.25; }
+  .presence .sub { color:var(--h-muted); font-size:13.5px; max-width:560px; }
+  .presence .actions { display:flex; gap:10px; flex-wrap:wrap; }
+  .pbtn { border-radius:999px; padding:9px 18px; font:600 13.5px/1 inherit; min-width:0; border:1px solid var(--h-line); background:var(--h-card); color:var(--h-text); box-shadow:var(--h-shadow); }
+  .pbtn:hover { background:var(--h-card); filter:brightness(.98); }
+  .pbtn.stop { color:#fff; background:var(--h-bad); border-color:transparent; }
+  :root[data-theme="dark"] .pbtn.stop { color:#2a0d0a; }
+  .pbtn.quiet { box-shadow:none; background:transparent; font-weight:500; }
+  .pbtn svg { width:14px; height:14px; vertical-align:-2px; margin-right:6px; stroke:currentColor; fill:none; stroke-width:2.2; }
+
+  .seg { display:grid; grid-template-columns:repeat(3,1fr); gap:4px; padding:4px; border-radius:16px; background:var(--h-line2); border:1px solid var(--h-line); }
+  .seg button { all:unset; cursor:pointer; border-radius:12px; padding:11px 14px; display:grid; gap:3px; transition:background .2s, box-shadow .2s; }
+  .seg button:hover { background:color-mix(in srgb, var(--h-card) 55%, transparent); }
+  .seg button:focus-visible { outline:2px solid var(--clay); outline-offset:1px; }
+  .seg button b { font-weight:600; font-size:13.5px; display:flex; align-items:center; gap:8px; }
+  .seg button b i { width:8px; height:8px; border-radius:50%; background:var(--h-faint); display:inline-block; }
+  .seg button > span { color:var(--h-muted); font-size:12px; }
+  .seg button.on { background:var(--h-card); box-shadow:var(--h-shadow); }
+  :root[data-theme="dark"] .seg button.on { background:#2e2c28; }
+  .seg button[data-mode="off"].on b i { background:var(--h-off); }
+  .seg button[data-mode="ask"].on b i { background:var(--h-warn); }
+  .seg button[data-mode="always"].on b i { background:var(--h-ok); }
+  #page-settings .seg { color:var(--h-text); font-family:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif; }
+  .seghint { color:var(--muted); font-size:12px; }
+
+  .hcard { background:var(--h-card); border:1px solid var(--h-line); border-radius:16px; box-shadow:var(--h-shadow); }
+  .acthead { display:flex; align-items:center; padding:14px 18px 8px; gap:10px; }
+  .acthead h3 { margin:0; font-size:14px; font-weight:600; flex:1; }
+  .acthead button { all:unset; cursor:pointer; color:var(--h-muted); font-size:12px; }
+  .acthead button:hover { color:var(--h-text); }
+  #actFeed { padding:2px 8px 10px; max-height:none; }
+  .act { display:grid; grid-template-columns:34px 1fr auto; gap:12px; align-items:center; padding:8px 10px; border-radius:10px; animation: actin .35s ease-out; }
+  .act + .act { border-top:1px solid var(--h-line2); }
+  @keyframes actin { from { opacity:0; transform:translateY(-4px) } to { opacity:1; transform:none } }
+  .act .ic { width:34px; height:34px; border-radius:10px; display:grid; place-items:center; background:var(--clay-soft); color:var(--clay); }
+  .act .ic svg { width:17px; height:17px; stroke:currentColor; fill:none; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
+  .act.perm .ic { background:var(--h-off-soft); color:var(--h-muted); }
+  .act.k-allow .ic { background:var(--h-ok-soft); color:var(--h-ok); }
+  .act.k-ask .ic { background:var(--h-warn-soft); color:var(--h-warn); }
+  .act.k-stop .ic, .act.k-deny .ic { background:var(--h-bad-soft); color:var(--h-bad); }
+  .act .tx { min-width:0; }
+  .act .tx b { font-weight:500; font-size:13.5px; display:block; }
+  .act .tx small { color:var(--h-muted); font-size:12px; display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .act time { color:var(--h-faint); font-size:12px; font-variant-numeric:tabular-nums; }
+  .actempty { padding:26px 18px 30px; text-align:center; color:var(--h-muted); }
+  .actempty b { display:block; color:var(--h-text); font-weight:600; margin-bottom:4px; }
+
+  .health { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; }
+  .hchip { all:unset; cursor:pointer; display:inline-flex; align-items:center; gap:8px; padding:6px 12px; border-radius:999px; border:1px solid var(--h-line); color:var(--h-muted); font-size:12px; }
+  .hchip:hover { background:var(--h-card); color:var(--h-text); }
+  .hchip i { width:7px; height:7px; border-radius:50%; background:var(--h-faint); flex:none; }
+  .hchip.ok i { background:var(--h-ok); } .hchip.warn i { background:var(--h-warn); } .hchip.bad i { background:var(--h-bad); }
+  .hchip.bad { color:var(--h-bad); border-color:color-mix(in srgb, var(--h-bad) 35%, transparent); }
+  .homefoot { text-align:center; color:var(--h-faint); font-size:11.5px; padding-top:2px; }
+
+  /* the permission prompt */
+  #gate { position:fixed; inset:0; z-index:40; display:none; place-items:center; background:rgba(20,18,14,.36); backdrop-filter:blur(6px); }
+  #gate.on { display:grid; animation:fade .2s ease-out; }
+  @keyframes fade { from { opacity:0 } to { opacity:1 } }
+  .gatecard { width:min(460px, calc(100vw - 32px)); background:var(--h-card); color:var(--h-text); border-radius:20px; border:1px solid var(--h-line);
+              box-shadow:0 24px 70px rgba(0,0,0,.28); padding:26px 26px 20px; display:grid; gap:14px; animation:pop .25s cubic-bezier(.2,.9,.3,1.2);
+              font-family:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif; }
+  @keyframes pop { from { transform:scale(.96); opacity:0 } to { transform:none; opacity:1 } }
+  .gatecard .gi { width:46px; height:46px; border-radius:14px; display:grid; place-items:center; background:var(--h-warn-soft); color:var(--h-warn); }
+  .gatecard .gi svg { width:24px; height:24px; stroke:currentColor; fill:none; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
+  .gatecard h2 { font-family:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif; font-size:20px; font-weight:600; margin:0; }
+  .gatecard .what { font-size:14.5px; }
+  .gatecard .detail { font:12.5px/1.45 "Cascadia Mono", Consolas, monospace; color:var(--h-muted); background:var(--h-line2); border:1px solid var(--h-line); border-radius:10px; padding:8px 10px; word-break:break-all; max-height:90px; overflow:auto; user-select:text; }
+  .gatecard .note { color:var(--h-muted); font-size:12.5px; }
+  .gatecard .btns { display:grid; gap:8px; margin-top:4px; }
+  .gatecard .btns button { border-radius:12px; padding:11px 14px; font:600 13.5px/1.2 inherit; min-width:0; border:1px solid var(--h-line); background:transparent; color:var(--h-text); }
+  .gatecard .btns button.yes { background:var(--h-text); color:var(--h-card); border-color:transparent; }
+  .gatecard .btns button:hover { filter:brightness(.97); }
+  .gatecard .btns .pair { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .gatecard .timer { height:3px; border-radius:2px; background:var(--h-line); overflow:hidden; }
+  .gatecard .timer i { display:block; height:100%; background:var(--h-warn); width:100%; transition:width 1s linear; }
+  @media (prefers-reduced-motion: reduce) { #home .emblem *, .act, .gatecard, #gate.on { animation:none !important; } }
+
+  /* ── the link, told by the emblem ──────────────────────────────────────────────────────────────────────────────
+     Connected (tunnel up and the browser answering): soft green ripples go out from the emblem, like a heartbeat.
+     Traffic flowing between the server and the browser: two counter-rotating dashed rings and sparks travelling in
+     (commands, green) and out (answers, clay); their speed follows the amount of data. */
+  .emblem .ripple, .emblem .flow, .emblem .spark { pointer-events:none; }
+  .emblem .ripple { position:absolute; inset:10px; border-radius:50%; border:2px solid var(--h-ok); opacity:0; }
+  #home[data-link="on"] .emblem .ripple { animation:ripple 3.2s cubic-bezier(.2,.6,.35,1) infinite; }
+  #home[data-link="on"] .emblem .ripple.r2 { animation-delay:1.6s; }
+  #home[data-link="on"] .emblem .ring { border-color:var(--h-ok); opacity:.75; box-shadow:0 0 0 3px color-mix(in srgb, var(--h-ok) 14%, transparent); animation:ringglow 3.2s ease-in-out infinite; }
+  @keyframes ripple { 0% { transform:scale(1); opacity:.55 } 70% { opacity:.08 } 100% { transform:scale(1.42); opacity:0 } }
+  @keyframes ringglow { 0%,100% { box-shadow:0 0 0 3px color-mix(in srgb, var(--h-ok) 10%, transparent) } 50% { box-shadow:0 0 0 7px color-mix(in srgb, var(--h-ok) 18%, transparent) } }
+  .emblem .flow { position:absolute; inset:0; width:100%; height:100%; overflow:visible; opacity:0; transition:opacity .35s; }
+  .emblem .flow circle { fill:none; stroke-linecap:round; }
+  .emblem .flow .f1 { stroke:var(--h-ok); stroke-width:2.2; stroke-dasharray:2 9; transform-origin:56px 56px; }
+  .emblem .flow .f2 { stroke:var(--clay); stroke-width:1.6; stroke-dasharray:14 10 3 10; opacity:.8; transform-origin:56px 56px; }
+  .emblem .spark { position:absolute; left:50%; top:50%; width:6px; height:6px; margin:-3px 0 0 -3px; border-radius:50%; opacity:0; }
+  .emblem .spark.in { background:var(--h-ok); box-shadow:0 0 8px var(--h-ok); }
+  .emblem .spark.out { background:var(--clay); box-shadow:0 0 8px var(--clay); }
+  #home[data-flow="on"] .emblem .flow { opacity:1; }
+  #home[data-flow="on"] .emblem .flow .f1 { animation:spin var(--flow, 1.4s) linear infinite; }
+  #home[data-flow="on"] .emblem .flow .f2 { animation:spin calc(var(--flow, 1.4s) * 1.6) linear infinite reverse; }
+  #home[data-flow="on"] .emblem .spark.in { animation:sparkIn var(--flow, 1.4s) cubic-bezier(.4,0,.7,1) infinite; }
+  #home[data-flow="on"] .emblem .spark.out { animation:sparkOut var(--flow, 1.4s) cubic-bezier(.3,0,.6,1) infinite; }
+  #home[data-flow="on"] .emblem .orbit { opacity:0 !important; }
+  #home[data-flow="on"] .emblem .ripple { animation-duration:1.4s; }
+  #home[data-flow="on"] .emblem .core { box-shadow:var(--h-shadow), 0 0 0 4px color-mix(in srgb, var(--h-ok) 22%, transparent), 0 0 26px color-mix(in srgb, var(--h-ok) 40%, transparent); }
+  @keyframes sparkIn { 0% { transform:rotate(var(--a)) translateX(64px) scale(.5); opacity:0 } 25% { opacity:1 } 85% { opacity:.9 } 100% { transform:rotate(var(--a)) translateX(30px) scale(1); opacity:0 } }
+  @keyframes sparkOut { 0% { transform:rotate(var(--a)) translateX(30px) scale(1); opacity:0 } 20% { opacity:1 } 100% { transform:rotate(var(--a)) translateX(66px) scale(.4); opacity:0 } }
+  .emblem .core { transition:color .5s, box-shadow .4s; }
+
+  .linkpill { display:inline-flex; align-items:center; gap:7px; font-size:12px; color:var(--h-muted); padding:5px 11px; border-radius:999px; border:1px solid var(--h-line); }
+  .linkpill i { width:7px; height:7px; border-radius:50%; background:var(--h-faint); }
+  .linkpill.on i { background:var(--h-ok); box-shadow:0 0 0 0 var(--h-ok); animation:dotpulse 2.4s ease-out infinite; }
+  .linkpill.flow i { animation-duration:.8s; }
+  .linkpill.on span { color:var(--h-text); }
+  @keyframes dotpulse { 0% { box-shadow:0 0 0 0 color-mix(in srgb, var(--h-ok) 55%, transparent) } 100% { box-shadow:0 0 0 7px transparent } }
+
+  /* ── the live view: what the RBV Browser shows, refreshed every couple of seconds ─────────────────────────────── */
+  .live { display:flex; flex-direction:column; overflow:hidden; }
+  .livehead { display:flex; align-items:center; gap:8px; padding:12px 14px 10px; }
+  .livehead h3 { margin:0; font-size:14px; font-weight:600; flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #liveTab, #liveRate { width:auto; min-width:0; max-width:220px; flex:0 1 auto; font-size:12px; padding:4px 8px; border-radius:999px; border:1px solid var(--h-line); background-color:var(--h-card); color:var(--h-text); text-overflow:ellipsis; }
+  #liveRate { flex:none; }
+  .livedot { display:inline-block; width:7px; height:7px; border-radius:50%; background:#e5484d; margin-right:7px; vertical-align:1px; animation:livepulse 1.8s ease-out infinite; }
+  .live.paused .livedot, .live.off .livedot { background:var(--h-faint); animation:none; }
+  #live { display:none; }
+  .livemini { display:none; align-items:center; gap:10px; padding:8px 12px; border-radius:12px; border:1px dashed var(--h-line); color:var(--h-muted); font-size:12.5px; }
+  .livemini span { flex:1; }
+  #home.livedismissed .livemini { display:flex; }
+  body.narrow #liveExpand { display:none; }
+  #home.withlive #live { display:flex; }
+  #liveTab:focus { outline:2px solid var(--clay); outline-offset:0; }
+  .lbtn { all:unset; box-sizing:border-box; cursor:pointer; display:inline-flex; align-items:center; gap:6px; height:28px; padding:0 10px; border-radius:999px; border:1px solid var(--h-line); font-size:12px; color:var(--h-muted); flex:none; }
+  .lbtn.icon { width:28px; padding:0; justify-content:center; }
+  .lbtn:hover { background:var(--h-line2); color:var(--h-text); }
+  .lbtn:focus-visible { outline:2px solid var(--clay); outline-offset:1px; }
+  .lbtn svg { width:15px; height:15px; stroke:currentColor; fill:none; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
+  .lbtn i { width:7px; height:7px; border-radius:50%; background:var(--h-faint); }
+  #liveToggle.on { color:var(--h-text); }
+  #liveToggle.on i { background:#e5484d; animation:livepulse 1.8s ease-out infinite; }
+  @keyframes livepulse { 0% { box-shadow:0 0 0 0 rgba(229,72,77,.55) } 100% { box-shadow:0 0 0 6px rgba(229,72,77,0) } }
+  .liveshot { position:relative; max-height:48vh; margin:0 12px; border-radius:10px; overflow:hidden; background:var(--h-line2); border:1px solid var(--h-line); aspect-ratio:16/10; cursor:zoom-in; transition:box-shadow .3s; }
+  .liveshot img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; display:none; }
+  .live.has .liveshot img { display:block; }
+  .live.has .liveph { display:none; }
+  .live.paused .liveshot img { filter:saturate(.55); opacity:.8; }
+  .liveph { position:absolute; inset:0; display:grid; place-content:center; justify-items:center; gap:6px; padding:14px; text-align:center; color:var(--h-muted); font-size:12.5px; }
+  .liveph b { color:var(--h-text); font-weight:600; font-size:13px; }
+  .liveph svg { width:28px; height:28px; stroke:var(--h-faint); fill:none; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; margin-bottom:2px; }
+  .liveph .hbtn { margin-top:6px; }
+  .liveagent { position:absolute; left:8px; top:8px; display:none; align-items:center; gap:6px; padding:3px 9px; border-radius:999px; background:var(--clay); color:#fff; font-size:11px; font-weight:600; box-shadow:0 2px 8px rgba(0,0,0,.18); }
+  .liveagent i { width:6px; height:6px; border-radius:50%; background:#fff; animation:breathe 1.2s ease-in-out infinite; }
+  .live.agent .liveagent { display:inline-flex; }
+  .live.agent .liveshot { box-shadow:0 0 0 2px var(--clay), 0 0 18px var(--clay-soft); }
+  .livefoot { display:flex; gap:10px; align-items:baseline; padding:8px 14px 12px; font-size:12px; color:var(--h-muted); min-height:20px; }
+  .livefoot #liveTitle { flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .livefoot time { color:var(--h-faint); font-variant-numeric:tabular-nums; flex:none; }
+
+  /* bigger picture, with Save and Copy */
+  #lightbox { position:fixed; inset:0; z-index:35; display:none; flex-direction:column; background:rgba(14,13,11,.82); backdrop-filter:blur(6px); color:#f3f0e8;
+              font-family:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif; }
+  #lightbox.on { display:flex; animation:fade .18s ease-out; }
+  .lbbar { display:flex; align-items:center; gap:8px; padding:12px 14px; }
+  .lbbar #lbTitle { flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:13px; }
+  .lbbar .hbtn { color:#f3f0e8; border-color:rgba(255,255,255,.22); }
+  .lbbar .hbtn:hover { background:rgba(255,255,255,.1); }
+  .lbimg { flex:1; min-height:0; display:grid; place-items:center; padding:0 14px 14px; }
+  .lbimg img { max-width:100%; max-height:100%; object-fit:contain; border-radius:8px; box-shadow:0 18px 50px rgba(0,0,0,.45); background:#fff; }
+
+  /* ── Home layout: one column (also the docked panel), or two side by side on a wide window ─────────────────────── */
+  #home .hl, #home .hr { display:flex; flex-direction:column; gap:16px; min-width:0; }
+  .presence { display:grid; grid-template-columns:92px minmax(0,1fr); align-items:center; text-align:left; gap:6px 18px; padding:6px 2px 0; }
+  .emwrap { width:92px; height:92px; position:relative; }
+  .emwrap .emblem { position:absolute; left:0; top:0; transform:scale(.8215); transform-origin:0 0; }
+  .presence .ptext { display:grid; gap:4px; min-width:0; }
+  .presence h1 { font-size:22px; }
+  .presence .actions { grid-column:1 / -1; justify-content:flex-start; min-height:0; }
+  .presence .actions:empty { display:none; }
+  #home .acts { display:flex; flex-direction:column; }
+  #actFeed { overflow:auto; }
+  #home .col { min-height:0; }
+  #home:not(.withlive) .hr { flex:1; min-height:240px; }
+  #home .acts { flex:1; min-height:0; }
+  #home #actFeed { flex:1; min-height:60px; }
+  @media (min-width: 1000px) {
+    #home.withlive { overflow:hidden; }
+    #home:not(.withlive) .col { max-width:820px; }
+    #home.withlive .col { display:grid; grid-template-columns:minmax(0,1.35fr) minmax(330px,1fr); align-items:stretch; max-width:1400px; gap:22px; min-height:0; }
+    #home .hl { overflow:auto; min-height:0; padding-right:2px; }
+    #home .hr { min-height:0; }
+    #home .acts { flex:1; min-height:0; }
+    #home #actFeed { flex:1; min-height:0; }
+    .liveshot { max-height:62vh; }
+  }
+
+  /* ── narrow: the docked panel, or any slim window. Everything fits ~360 px. ─────────────────────────────────────── */
+  #dockBtn.on, #hideBtn.on { background:var(--h-card); color:var(--clay); border-color:color-mix(in srgb, var(--clay) 40%, transparent); }
+  .dockbanner { display:none; align-items:center; gap:10px; padding:10px 12px; border-radius:12px; background:var(--h-warn-soft); color:var(--h-text); font-size:12.5px; }
+  .dockbanner span { flex:1; }
+  .updbanner { display:none; align-items:center; gap:10px; padding:9px 12px; border-radius:12px; background:var(--h-ok-soft); color:var(--h-text); font-size:12.5px; }
+  .updbanner.show { display:flex; }
+  .updbanner span { flex:1; }
+  .updbanner svg { width:16px; height:16px; stroke:var(--h-ok); fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; flex:none; }
+  body.docked .dockbanner.show { display:flex; }
+  body.narrow #appbar { padding:10px 12px 6px; gap:6px; }
+  body.narrow #appbar .wordmark small, body.narrow #appbar .hbtn span { display:none; }
+  body.narrow #appbar .wordmark { gap:7px; font-size:13px; }
+  body.narrow #appbar .hbtn { padding:7px; }
+  body.narrow nav { padding:0 8px 6px; }
+  body.narrow nav button { padding:6px 9px; }
+  body.narrow nav button .nl { display:none; }
+  body.narrow nav button.on .nl { display:inline; }
+  body.narrow #linkPill { padding:5px 9px; font-size:11.5px; }
+  body.narrow #home .col { padding:10px 12px 12px; gap:10px; max-width:none; min-height:640px; }
+  body.narrow #home .hl, body.narrow #home .hr { gap:10px; }
+  body.narrow #home .hl { flex:none; }
+  body.narrow #home .hr { flex:1 1 0; min-height:220px; }
+  body.narrow #home .acts { flex:1; min-height:0; }
+  body.narrow #actFeed { flex:1; min-height:60px; padding:0 4px 6px; }
+  body.narrow .presence { grid-template-columns:72px minmax(0,1fr); gap:6px 14px; padding:4px 2px 0; }
+  body.narrow .emwrap { width:72px; height:72px; }
+  body.narrow .emwrap .emblem { transform:scale(.643); }
+  body.narrow .presence h1 { font-size:17px; }
+  body.narrow .presence .sub { font-size:12.5px; min-height:0; }
+  body.narrow .pbtn { padding:8px 14px; font-size:12.5px; }
+  body.narrow .hcard { border-radius:14px; }
+  body.narrow .livehead { padding:10px 10px 8px 12px; gap:6px; }
+  body.narrow .livehead h3 { font-size:13px; }
+  body.narrow #liveTab { max-width:118px; }
+  body.narrow #liveToggle span { display:none; }
+  body.narrow #liveToggle { width:28px; padding:0; justify-content:center; }
+  body.narrow .liveshot { margin:0 8px; border-radius:9px; }
+  body.narrow .livefoot { padding:7px 12px 10px; font-size:11.5px; }
+  body.narrow .acthead { padding:11px 12px 6px; flex-wrap:wrap; gap:6px; }
+  body.narrow .acthead #actClear { display:none; }
+  body.narrow .act { grid-template-columns:28px 1fr auto; gap:9px; padding:7px 6px; }
+  body.narrow .act .ic { width:28px; height:28px; border-radius:8px; }
+  body.narrow .act .ic svg { width:15px; height:15px; }
+  body.narrow .act .tx b { font-size:12.5px; }
+  body.narrow .act .tx small, body.narrow .act time { font-size:11px; }
+  body.narrow .health { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+  body.narrow .health .hchip { padding:5px 10px; font-size:11.5px; min-width:0; }
+  body.narrow #cfgPath { display:none; }
+  body.narrow .health .hchip span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; }
+  body.narrow .homefoot { display:none; }
+  body.narrow .gatecard { padding:20px 18px 16px; }
+
+  body.narrow footer #lastLook, body.narrow footer .brand { display:none; }
+  body.narrow .pad { padding:12px; gap:12px; }
+  body.narrow .hero { flex-wrap:wrap; padding:12px 14px; gap:12px; }
+  body.narrow .hero .orb { width:38px; height:38px; }
+  body.narrow .hero .row { width:100%; }
+  body.narrow .hero button.big { padding:6px 16px; font-size:13px; }
+  body.narrow .toolbar { padding:8px 12px; gap:6px; }
+  body.narrow .settings { grid-template-columns:minmax(0,1fr); }
+  body.narrow #page-settings h1 { font-size:17px; }
+  body.narrow #page-settings .seg { grid-template-columns:1fr; }
+  body.narrow #jFilter, body.narrow #lgFilter { width:100% !important; }
+  body.narrow .jday { padding:5px 12px; }
+  body.narrow .jrow { grid-template-columns:48px 20px minmax(0,1fr); gap:8px; padding:7px 12px; }
+  body.narrow .jrow .who, body.narrow .jrow .tab { display:none; }
+  body.narrow .lg { grid-template-columns:58px minmax(0,1fr); padding:1px 10px; }
+  body.narrow .lg .lv, body.narrow .lg .src { display:none; }
+  body.narrow .term { padding:8px 10px; }
+  body.narrow .prompt { padding:8px 12px; }
+  body.narrow #toasts { left:8px; right:8px; top:88px; }
+  body.narrow .toast { max-width:none; }
+  dialog { max-width:calc(100vw - 24px); }
+  @media (prefers-reduced-motion: reduce) { .emblem .ripple, .emblem .flow circle, .emblem .spark, .linkpill i { animation:none !important; } }
+
+  /* Home activity: who did it, and the filter */
+  .act.w-you .ic { background:var(--h-line2); color:var(--h-text); border:1px solid var(--h-line); }
+  .act.k-signin .ic { background:var(--h-ok-soft); color:var(--h-ok); }
+  .acthead .seg2 { display:flex; gap:2px; padding:2px; border-radius:999px; background:var(--h-line2); border:1px solid var(--h-line); }
+  .acthead .seg2 button { padding:3px 10px; border-radius:999px; }
+  .acthead .seg2 button.on { background:var(--h-card); color:var(--h-text); box-shadow:var(--h-shadow); }
+  .acthead .more { color:var(--clay); font-weight:600; }
+
+  /* Journey page (Advanced) */
+  #page-journey.on { display:flex; flex-direction:column; }
+  .jseg { display:inline-flex; border:1px solid var(--btnline); border-radius:6px; overflow:hidden; }
+  .jseg button { border:none; border-radius:0; min-width:0; padding:4px 10px; font-size:12px; background:var(--btn); }
+  .jseg button + button { border-left:1px solid var(--btnline); }
+  .jseg button.on { background:var(--sel); font-weight:600; }
+  #jList { flex:1; min-height:0; overflow:auto; background:var(--panel); }
+  .jday { position:sticky; top:0; z-index:1; background:var(--bg); border-bottom:1px solid var(--line); padding:5px 18px; font-size:12px; font-weight:600; color:var(--muted); }
+  .jrow { display:grid; grid-template-columns:62px 64px 26px minmax(0,1fr) 54px; gap:10px; align-items:start; padding:7px 18px; border-bottom:1px solid var(--line2); }
+  .jrow:hover { background:var(--panel2); }
+  .jrow .t { color:var(--muted); font-variant-numeric:tabular-nums; font-size:12px; padding-top:2px; }
+  .jrow .who { font-size:11px; font-weight:600; border-radius:10px; padding:1px 8px; text-align:center; background:var(--offbg, #eee); color:var(--muted); justify-self:start; margin-top:1px; }
+  .jrow .who.agent { background:#f6e3dc; color:#a24a2c; }
+  :root[data-theme="dark"] .jrow .who.agent { background:#4a2a20; color:#f0a385; }
+  .jrow .ic svg { width:18px; height:18px; stroke:var(--muted); fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; margin-top:1px; }
+  .jrow.hl .ic svg { stroke:var(--accent); }
+  .jrow.k-signin .ic svg { stroke:var(--ok); }
+  .jrow .tx { min-width:0; }
+  .jrow .tx b { font-weight:600; }
+  .jrow .tx .ti { color:var(--text); }
+  .jrow .tx .u { display:block; font:11.5px Consolas, "Cascadia Mono", monospace; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; user-select:text; }
+  .jrow .tab { color:var(--muted); font-size:11.5px; text-align:right; padding-top:2px; }
+  .jempty { padding:40px 18px; text-align:center; color:var(--muted); }
+  .jempty b { display:block; color:var(--text); margin-bottom:4px; }
+
+  /* Advanced: a way back home at the top of the rail */
+  nav .homebtn { color:var(--accent); font-weight:600; border-bottom:1px solid var(--line); border-radius:6px 6px 0 0; margin-bottom:4px; }
+</style>
+</head>
+<body class="home">
+
+<!-- the live view, bigger -->
+<div id="lightbox" role="dialog" aria-modal="true" aria-labelledby="lbTitle">
+  <div class="lbbar"><span id="lbTitle"></span>
+    <button class="hbtn" id="lbSave" title="Save a full-quality PNG of this tab">Save…</button>
+    <button class="hbtn" id="lbCopy" title="Copy a full-quality picture of this tab">Copy</button>
+    <button class="hbtn" id="lbClose" title="Close (Esc)">Close</button></div>
+  <div class="lbimg"><img id="lbImg" alt=""></div>
+</div>
+
+<!-- the permission prompt -->
+<div id="gate" role="dialog" aria-modal="true" aria-labelledby="gTitle">
+  <div class="gatecard">
+    <div class="gi"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z"/><path d="M12 8v4M12 15.5h.01"/></svg></div>
+    <h2 id="gTitle">The agent wants to use your browser</h2>
+    <div class="what" id="gWhat"></div>
+    <div class="detail" id="gDetail"></div>
+    <div class="note" id="gNote">From the agent on the server. You can stop it at any time; every step appears in Activity.</div>
+    <div class="timer"><i id="gTimer"></i></div>
+    <div class="btns">
+      <button class="yes" id="gWhile">Allow for 1 hour</button>
+      <div class="pair"><button id="gForever">Allow until I stop it</button><button id="gDeny">Not now</button></div>
+    </div>
+  </div>
+</div>
+
+<header id="appbar">
+  <div class="wordmark"><img src="/emblem-64.png" alt=""><span>RBV Control</span><small id="homeVer"></small></div>
+  <span class="grow"></span>
+  <span class="linkpill" id="linkPill" title="The link between the server, the tunnel and this browser"><i></i><span>Not linked</span></span>
+  <button class="hbtn" id="hideBtn" title="Hide the RBV Browser: it keeps running (and the agent can still use it); Home shows it live">
+    <svg viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6 0 9.5 7 9.5 7a17 17 0 0 1-3 3.9M6.6 6.6C3.9 8.4 2.5 12 2.5 12S6 19 12 19a9.6 9.6 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg><span>Hide browser</span></button>
+  <button class="hbtn" id="dockBtn" title="Dock RBV Control as a slim panel beside the RBV Browser; it moves, sizes and minimises with it">
+    <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M15 4v16"/><path d="M17.5 9h1M17.5 12h1"/></svg><span>Dock</span></button>
+</header>
+
+<nav>
+  <button data-nav="home" class="on" title="Home (Esc)">
+    <svg viewBox="0 0 24 24"><path d="M3.5 11L12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5h4v5"/></svg><span class="nl">Home</span></button>
+  <button data-nav="connection" title="Connection (Ctrl+1)"><span class="ndot" id="navDot"></span>
+    <svg viewBox="0 0 24 24"><path d="M9 7V3M15 7V3M6 7h12v4a6 6 0 0 1-12 0zM12 17v4"/></svg><span class="nl">Connection</span></button>
+  <button data-nav="browsers" title="The RBV Browser's tabs and a tab's console (Ctrl+2)">
+    <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M7 6.5h.01M10 6.5h.01"/></svg><span class="nl">Tabs</span></button>
+  <button data-nav="journey" title="Journey: everything that happened in the RBV Browser (Ctrl+3)">
+    <svg viewBox="0 0 24 24"><circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 18h7a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h7"/></svg><span class="nl">Journey</span></button>
+  <button data-nav="server" title="Server (Ctrl+4)">
+    <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M7 9l3 2-3 2M12 13h4M8 20h8M12 16v4"/></svg><span class="nl">Server</span></button>
+  <button data-nav="logs" title="Logs (Ctrl+5)"><span class="badge" id="logBadge"></span>
+    <svg viewBox="0 0 24 24"><path d="M5 5h14M5 10h14M5 15h9M5 20h6"/></svg><span class="nl">Logs</span></button>
+  <button data-nav="settings" title="Settings (Ctrl+6)">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span class="nl">Settings</span></button>
+</nav>
+
+<main>
+<!-- ═══ HOME ═══ -->
+<div class="page on" id="home" data-page="home" data-s="off">
+  <div class="col">
+    <div class="hl">
+      <section class="presence">
+        <div class="emwrap"><div class="emblem" id="emblem"><div class="halo"></div><div class="ripple"></div><div class="ripple r2"></div><div class="ring"></div><div class="orbit"></div>
+          <svg class="flow" viewBox="0 0 112 112" aria-hidden="true"><circle class="f1" cx="56" cy="56" r="52"/><circle class="f2" cx="56" cy="56" r="45"/></svg>
+          <i class="spark in" style="--a:20deg"></i><i class="spark in" style="--a:140deg;animation-delay:-.35s"></i><i class="spark in" style="--a:260deg;animation-delay:-.7s"></i>
+          <i class="spark out" style="--a:80deg;animation-delay:-.2s"></i><i class="spark out" style="--a:200deg;animation-delay:-.55s"></i><i class="spark out" style="--a:320deg;animation-delay:-.9s"></i>
+          <div class="core"><svg viewBox="0 0 24 24"><path d="M5 3.5l13 6.2-5.6 1.9-2 5.9z"/><path d="M12.6 12.4l5 5"/></svg></div></div></div>
+        <div class="ptext"><h1 id="hTitle">Starting…</h1><div class="sub" id="hSub"></div></div>
+        <div class="actions" id="hActions"></div>
+      </section>
+
+      <div class="updbanner" id="updBanner"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span id="updBannerText"></span><button class="hbtn" id="updBannerGo">Update</button></div>
+
+      <div class="dockbanner" id="dockBanner"><span id="dockNote"></span><button class="hbtn" id="dockOpenBrowser">Open the browser</button></div>
+
+      <div class="livemini" id="liveMini"><span>Live view closed. The browser is still hidden.</span><button class="hbtn" id="liveReopen">Show live view</button></div>
+
+      <div class="hcard live" id="live">
+        <div class="livehead">
+          <h3 id="liveHead"><i class="livedot"></i>Live view</h3>
+          <select id="liveTab" title="Which tab to show"><option value="">Current tab</option></select>
+          <select id="liveRate" title="At most this many pictures a second. The browser sends one only when the page changes, so a still page costs nothing.">
+            <option value="0">Paused</option><option value="1">1 / s</option><option value="2">2 / s</option><option value="5">5 / s</option><option value="10">10 / s</option></select>
+          <button class="lbtn icon" id="liveExpand" title="Bigger, with Save and Copy"><svg viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button>
+          <button class="lbtn icon" id="liveClose" title="Close the live view (Show live view brings it back)"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+        </div>
+        <div class="liveshot" id="liveShot" title="Click for a bigger picture">
+          <img id="liveImg" alt="The page open in the RBV Browser">
+          <div class="liveph"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M7 6.5h.01M10 6.5h.01"/></svg><b id="livePhT">Looking for the RBV Browser…</b><span id="livePhS"></span><button class="hbtn" id="liveOpen" style="display:none">Open the browser</button></div>
+          <span class="liveagent"><i></i>The agent is working here</span>
+        </div>
+        <div class="livefoot"><span id="liveTitle"></span><time id="liveAge"></time></div>
+      </div>
+    </div>
+
+    <div class="hr">
+      <div class="hcard acts">
+        <div class="acthead"><h3>Activity</h3>
+          <span class="seg2" role="radiogroup" aria-label="Show"><button data-af="all" class="on" title="The agent's steps and the main moments of your browsing">Everything</button><button data-af="agent" title="Only what the agent did">The agent</button></span>
+          <button id="actJourney" class="more" title="Every tab, page, sign-in and download, in detail (Advanced › Journey)">Full journey</button>
+          <button id="actClear">Clear</button></div>
+        <div id="actFeed"></div>
+      </div>
+
+      <div class="health" id="health">
+        <button class="hchip" data-chip="access" title="Who may use your browser: change it in Settings"><i></i><span>Access</span></button>
+        <button class="hchip" data-chip="browser"><i></i><span>Browser</span></button>
+        <button class="hchip" data-chip="tunnel"><i></i><span>Tunnel</span></button>
+        <button class="hchip" data-chip="server"><i></i><span>Server</span></button>
+      </div>
+      <div class="homefoot">Every action the agent takes in your browser is listed here, with the main moments of your own browsing; its tabs show a red agent border while it works.</div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ Connection ═══ -->
+<div class="page" id="page-connection"><div class="pad">
+  <div class="hero" id="hero">
+    <div class="orb"><span></span></div>
+    <div class="grow">
+      <div class="ttl" id="heroTitle">Checking…</div>
+      <div class="meta" id="heroSub"></div>
+    </div>
+    <div class="row">
+      <button class="primary big" id="connectBtn">Connect</button>
+      <button id="disconnectBtn">Disconnect</button>
+      <button id="restartBtn" title="Stop and start the tunnel with the current settings">Restart</button>
+    </div>
+  </div>
+
+  <div class="fix" id="fixBox">
+    <div class="caption" id="fixTitle"></div>
+    <div id="fixText"></div>
+    <div class="row">
+      <button class="small primary" data-do="test-login">Test login</button>
+      <button class="small" data-do="terminal">Open SSH terminal</button>
+      <button class="small" data-nav-to="settings">Settings</button>
+    </div>
+  </div>
+
+  <div class="linkmap" aria-label="How the agent reaches your browser">
+    <div class="lm-row">
+      <div class="lm-node" id="lmB" data-st="off" title="The RBV Browser on this computer"><div class="lm-orb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="13" rx="2"/><path d="M3 8.5h18M6 6.5h.01M8.5 6.5h.01M1.5 20h21"/></svg></div><b>Your browser</b><small id="lmBs">…</small></div>
+      <div class="lm-link" id="link1" title="Between the RBV Browser and the tunnel: light runs while data moves"><div class="lm-rail"></div></div>
+      <div class="lm-node" id="lmT" data-st="off" title="The SSH tunnel this app keeps open"><div class="lm-orb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8l7.5 3v5.6c0 4.6-3.1 8.4-7.5 9.8-4.4-1.4-7.5-5.2-7.5-9.8V5.8z"/><rect x="8.8" y="10.6" width="6.4" height="5" rx="1"/><path d="M10.2 10.6V9a1.8 1.8 0 013.6 0v1.6"/></svg></div><b>Secure tunnel</b><small id="lmTs">…</small></div>
+      <div class="lm-link" id="link2" title="Between the tunnel and the server: light runs while data moves"><div class="lm-rail"></div></div>
+      <div class="lm-node" id="lmS" data-st="off" title="The server the agent runs on"><div class="lm-orb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3.5" width="16" height="7" rx="1.6"/><rect x="4" y="13.5" width="16" height="7" rx="1.6"/><path d="M7.5 7h.01M7.5 17h.01M11 7h5.5M11 17h5.5"/></svg></div><b>The agent's server</b><small id="lmSs">…</small></div>
+    </div>
+    <div class="traffic lm-cap" id="tTraffic" title="Measured by the app as bytes pass between the tunnel and the browser"><span>No traffic yet</span></div>
+  </div>
+
+  <div class="pipe">
+    <div class="card" id="cardBrowser">
+      <div class="where">This laptop · RBV Browser</div>
+      <div class="state"><span class="dot off" id="bDot"></span><span id="bState">…</span></div>
+      <dl class="facts" id="bFacts"></dl>
+      <div class="actions">
+        <button class="small primary" id="bStart">Start</button>
+        <button class="small" id="bClose">Close</button>
+        <button class="small" id="bTabs">Show tabs</button>
+      </div>
+    </div>
+    <div class="card" id="cardTunnel">
+      <div class="where">SSH tunnel</div>
+      <div class="state"><span class="dot off" id="tDot"></span><span id="tState">…</span></div>
+      <div class="meta" id="tDetail"></div>
+      <dl class="facts" id="tFacts"></dl>
+      <div class="actions">
+        <button class="small" id="tCopy" title="Copy the ssh command line the app runs">Copy command</button>
+        <button class="small" data-nav-to="logs" data-log-src="tunnel">Tunnel log</button>
+      </div>
+    </div>
+    <div class="card" id="cardServer">
+      <div class="where">The server · what the agent sees</div>
+      <div class="state"><span class="dot off" id="dDot"></span><span id="dState">Not checked yet</span></div>
+      <div class="meta" id="dDetail">Checked from the server itself, over its own short SSH login, once the tunnel is up.</div>
+      <dl class="facts" id="dFacts"></dl>
+      <div class="actions">
+        <button class="small primary" id="dCheck">Check now</button>
+        <button class="small danger" id="dRelease" style="display:none" title="End the stale SSH session holding the server's port (never an interactive one)">Release stale forward</button>
+        <button class="small" data-do="terminal">SSH terminal</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="two">
+    <div class="group">
+      <div class="row"><span class="caption grow">Server activity</span><span class="meta" id="actCount">none yet</span></div>
+      <div class="meta">Each time the server opens a connection to your browser through the tunnel: the agent looking, or a status check.</div>
+      <div class="timeline" id="actList"><div class="empty">Nothing yet this session.</div></div>
+    </div>
+    <div class="group">
+      <div class="row"><span class="caption grow">Recent log</span><button class="small" data-nav-to="logs">Open Logs</button></div>
+      <div class="mini" id="miniLog"></div>
+    </div>
+  </div>
+</div></div>
+
+<!-- ═══ Tabs: the RBV Browser's tabs, and a tab's console ═══ -->
+<div class="page" id="page-browsers">
+<section id="browsers">
+  <div class="group">
+    <div class="sechead"><span class="dot off" id="tbDot"></span><h2 id="tabsHead">RBV Browser</h2>
+      <button class="small primary" id="tbStart" style="display:none">Start it</button>
+      <button class="small" id="liveHereBtn" disabled title="Show this tab in the live view on Home">Show on Home</button></div>
+    <div class="meta" id="tbMeta"></div>
+    <input id="tabFilter" type="search" placeholder="Filter by title or address">
+    <div class="row">
+      <button class="small" id="backBtn" disabled>Back</button>
+      <button class="small" id="fwdBtn" disabled>Forward</button>
+      <button class="small" id="reloadBtn" disabled>Reload</button>
+      <button class="small danger" id="closeTabBtn" disabled>Close tab</button>
+    </div>
+    <div id="tabList" class="list" tabindex="0"><div class="item empty">The RBV Browser is not open.</div></div>
+  </div>
+</section>
+
+<section id="pane">
+  <div class="sechead"><h2>Console and network</h2><span class="meta" id="paneTab" style="max-width:55%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></span></div>
+  <div id="pane-console" style="display:flex;flex-direction:column;gap:10px;flex:1;min-height:0">
+    <div class="row">
+      <select id="logKind" style="width:auto">
+        <option value="all">All</option><option value="console">Console</option><option value="errors">Errors</option><option value="network">Network</option>
+      </select>
+      <input id="logFilter" type="search" placeholder="Filter text" class="grow" style="min-width:120px">
+      <label class="check" style="align-items:center"><input type="checkbox" id="logPause" style="margin:0"> Pause</label>
+      <button class="small" id="logClear">Clear</button>
+    </div>
+    <div class="meta" id="logMeta">Watching starts when a tab is chosen here. Messages from before that are not kept.</div>
+    <div id="logView"></div>
+    <div class="group" style="gap:6px">
+      <div class="row"><span class="caption grow">Run a script in this page</span></div>
+      <textarea id="script" rows="3" placeholder="document.title"></textarea>
+      <div class="row">
+        <button class="small primary" id="runBtn" disabled>Run</button>
+        <span class="meta" id="scriptNote"></span>
+      </div>
+      <div id="scriptOut" style="display:none"></div>
+    </div>
+  </div>
+</section>
+</div>
+
+<!-- ═══ Server: run rbv on the server ═══ -->
+<div class="page" id="page-server">
+  <div class="toolbar">
+    <span class="caption">Run on the server</span>
+    <div class="chips" id="quick">
+      <button class="small chip" data-rbv="tunnel status">tunnel status</button>
+      <button class="small chip" data-rbv="connect">connect</button>
+      <button class="small chip" data-rbv="pages">pages</button>
+      <button class="small chip" data-rbv="status">status</button>
+      <button class="small chip" data-rbv="clear">clear marker</button>
+      <button class="small chip" data-rbv="daemon status">daemon status</button>
+      <button class="small chip" data-rbv="design status">design status</button>
+    </div>
+    <span class="grow"></span>
+    <button class="small" data-do="test-login">Test login</button>
+    <button class="small" data-do="terminal">Open SSH terminal</button>
+    <button class="small" id="termClear">Clear</button>
+  </div>
+  <div class="term" id="term"><div class="out" style="color:#9a9a9a">This runs rbv on the server, the same tool the agent uses, over a short SSH login with your key. It sees exactly what the agent sees.
+Try "tunnel status" or "connect". Only plain rbv arguments can be sent: no quotes, pipes or ; &amp;.</div></div>
+  <form class="prompt" id="termForm">
+    <span class="pfx">rbv</span>
+    <input id="termIn" type="text" placeholder="tunnel status" autocomplete="off" spellcheck="false">
+    <button type="submit" class="primary" id="termRun" style="margin-left:8px">Run</button>
+  </form>
+</div>
+
+<!-- ═══ Journey ═══ -->
+<div class="page" id="page-journey">
+  <div class="toolbar">
+    <span class="jseg" id="jWho"><button data-v="" class="on">Everyone</button><button data-v="you">You</button><button data-v="agent">Agent</button></span>
+    <span class="jseg" id="jKind"><button data-v="" class="on">All</button><button data-v="tab">Tabs</button><button data-v="page">Pages</button><button data-v="signin">Sign-ins</button><button data-v="download">Downloads</button></span>
+    <input id="jFilter" type="search" placeholder="Search sites, titles, addresses" style="width:230px">
+    <span class="grow"></span>
+    <button class="small" id="jExport">Export…</button>
+    <button class="small" id="jClear">Clear</button>
+  </div>
+  <div id="jList"></div>
+  <div class="toolbar meta" style="border-top:1px solid var(--line);border-bottom:none;padding:6px 18px" id="jMeta"></div>
+</div>
+
+<!-- ═══ Logs ═══ -->
+<div class="page" id="page-logs">
+  <div class="toolbar">
+    <div class="chips" id="srcChips">
+      <button class="small chip on" data-src="">All</button>
+      <button class="small chip" data-src="tunnel">Tunnel</button>
+      <button class="small chip" data-src="ssh">SSH</button>
+      <button class="small chip" data-src="server">Server</button>
+      <button class="small chip" data-src="activity">Activity</button>
+      <button class="small chip" data-src="browser">RBV Browser</button>
+      <button class="small chip" data-src="built-in">Built-in</button>
+      <button class="small chip" data-src="app">App</button>
+    </div>
+    <select id="lvSel" style="width:auto">
+      <option value="debug">Everything</option><option value="info" selected>Info and up</option><option value="warn">Warnings and errors</option><option value="error">Errors only</option>
+    </select>
+    <input id="lgFilter" type="search" placeholder="Search" style="width:200px">
+    <span class="grow"></span>
+    <div class="lgActs">
+    <label class="check" style="align-items:center" title="Show every line ssh prints (its -v debug output)"><input type="checkbox" id="lgVerbose" style="margin:0"> SSH detail</label>
+    <label class="check" style="align-items:center"><input type="checkbox" id="lgFollow" checked style="margin:0"> Follow</label>
+    <span class="lgSp"></span>
+    <button class="small" id="lgCopy">Copy</button>
+    <button class="small" id="lgFolder" title="Open the log folder"><span class="wideOnly">Open folder</span><span class="narrowOnly">Folder</span></button>
+    <button class="small" id="lgClear">Clear</button>
+    </div>
+  </div>
+  <div id="logs"></div>
+  <div class="toolbar meta" style="border-top:1px solid var(--line);border-bottom:none;padding:6px 18px" id="lgMeta"></div>
+</div>
+
+<!-- ═══ Settings ═══ -->
+<div class="page" id="page-settings"><div class="pad">
+  <div class="row"><h1 class="grow">Settings</h1><span class="meta" id="cfgPath"></span></div>
+  <form id="setForm" class="settings">
+    <div class="group" id="accessGroup">
+      <div class="row"><span class="caption grow">The agent's access to your browser</span><span class="seghint" id="segHint"></span></div>
+      <div class="seg" role="radiogroup" aria-label="Browser access">
+        <button type="button" data-mode="off" role="radio"><b><i></i>Off</b><span>The agent can't use your browser</span></button>
+        <button type="button" data-mode="ask" role="radio"><b><i></i>Ask first</b><span>You approve each session</span></button>
+        <button type="button" data-mode="always" role="radio"><b><i></i>Always allowed</b><span>No prompts</span></button>
+      </div>
+      <div class="meta">Changes at once (no need to Save). The tray menu has the same choice, and Stop the agent now is always on Home.</div>
+      <label class="field"><span>"Allow" lasts</span><select id="sGrant">
+        <option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60">1 hour</option>
+        <option value="120">2 hours</option><option value="240">4 hours</option><option value="480">8 hours</option></select></label>
+      <label class="check"><input type="checkbox" id="sOnDemand"> <span>Start the RBV Browser when the agent is allowed in and it is closed</span></label>
+    </div>
+
+    <div class="group">
+      <div class="caption">Browser journey</div>
+      <label class="check"><input type="checkbox" id="sJourney"> <span>Record what happens in the RBV Browser: tabs, sites, sign-ins and downloads, by you or by the agent</span></label>
+      <label class="field"><span>Keep it for</span><select id="sJourneyDays">
+        <option value="0">Only while the app runs</option><option value="1">1 day</option><option value="7">7 days</option><option value="30">30 days</option><option value="90">90 days</option></select></label>
+      <div class="meta">Only the RBV Browser, never your main Edge. A sign-in is noticed by checking a sent form for a password field: this happens in memory on this laptop, and the password is never stored, logged or sent. Sign-in codes and tokens in addresses are hidden. The agent can read the list with <code>rbv journey</code> while it is allowed in.</div>
+    </div>
+
+    <div class="group">
+      <div class="caption">The server</div>
+      <label class="field"><span>Address</span><input id="sHost" placeholder="user@your-server">
+        <span class="meta">What you would type after "ssh": user@address, or a Host name from your ~/.ssh/config. Off the home network use its Tailscale name.</span></label>
+      <div class="inline">
+        <label class="field"><span>SSH port</span><input id="sSSHPort" type="number" min="0" max="65535"><span class="meta">0 = the usual (22)</span></label>
+        <label class="field"><span>Port the agent uses</span><input id="sRemotePort" type="number" min="1" max="65535"><span class="meta">on the server (rbv's 9222)</span></label>
+      </div>
+      <label class="field"><span>rbv on the server</span><input id="sRemoteRBV"><span class="meta">Used for the checks and the server page.</span></label>
+      <div class="row"><button type="button" class="small primary" data-do="test-login">Test login</button><button type="button" class="small" data-do="terminal">Open SSH terminal</button><span class="meta grow" id="loginOut"></span></div>
+    </div>
+
+    <div class="group">
+      <div class="caption">SSH key</div>
+      <label class="field"><span>Key file</span><input id="sIdentity" placeholder="leave empty to use your usual keys (~/.ssh, agent)"></label>
+      <label class="field"><span>ssh.exe</span><input id="sSSHPath" placeholder="leave empty to find it"><span class="meta" id="sshFound"></span></label>
+      <div class="meta">The tunnel runs without a window, so ssh must log in with a key, no password. To allow a key, add its public line to <code>~/.ssh/authorized_keys</code> on the server.</div>
+      <div class="keys" id="keys"></div>
+    </div>
+
+    <div class="group">
+      <div class="caption">RBV Browser (on this laptop)</div>
+      <label class="field"><span>Debug port</span><input id="sLocalPort" type="number" min="1" max="65535"></label>
+      <label class="field"><span>Profile folder</span><input id="sProfile" placeholder="leave empty for %LOCALAPPDATA%\edge-rbv-debug"><span class="meta">Kept between launches, so your logins stick. Never your main Edge profile.</span></label>
+      <label class="field"><span>Browser</span><input id="sBrowserPath" placeholder="leave empty to find Edge, then Chrome"></label>
+      <label class="check"><input type="checkbox" id="sLaunchWith"> <span>Connect also starts the RBV Browser</span></label>
+    </div>
+
+    <div class="group">
+      <div class="caption">Staying connected</div>
+      <label class="check"><input type="checkbox" id="sAutoConnect"> <span>Connect when the app starts</span></label>
+      <label class="check"><input type="checkbox" id="sStartWin"> <span>Start with Windows (in the notification area)</span></label>
+      <label class="check"><input type="checkbox" id="sHeal"> <span>Auto-heal: release a stale forward left on the server by a laptop that slept (never an interactive terminal)</span></label>
+      <div class="inline">
+        <label class="field"><span>Keep-alive (s)</span><input id="sKeep" type="number" min="5" max="300"><span class="meta">how fast a dead link is noticed (x3)</span></label>
+        <label class="field"><span>Retry after (s)</span><input id="sRetry" type="number" min="1" max="300"><span class="meta">doubles each failure, up to 60</span></label>
+      </div>
+    </div>
+
+    <div class="group">
+      <div class="caption">Log and activity</div>
+      <label class="check"><input type="checkbox" id="sActivity"> <span>Show when the server opens a connection to the browser</span></label>
+      <label class="check"><input type="checkbox" id="sVerbose"> <span>Keep ssh's detailed (-v) lines in the log</span></label>
+      <div class="meta">The log file is <span class="mono" id="logPath"></span> (2 MB, then rolled over).</div>
+    </div>
+
+    <div class="group" id="updGroup">
+      <div class="caption">Updates</div>
+      <div id="updText"></div>
+      <div class="row"><button type="button" class="small" id="updCheck">Check for updates</button><button type="button" class="small primary" id="updGo" style="display:none">Update now</button></div>
+      <div class="meta" id="updNote">Updates come from the server over the app's own SSH login, never through a browser, so Windows has nothing to warn about. They replace the installed copy in place, so Windows keeps it as the same app (taskbar and notification-area choices stay). The RBV Browser stays open while it restarts.</div>
+    </div>
+
+    <div class="group">
+      <div class="caption">Window</div>
+      <label class="check"><input type="checkbox" id="sStartDocked"> <span>Open docked beside the RBV Browser, as a slim panel that moves with it (Undock gives the full window until the next start)</span></label>
+      <label class="check"><input type="checkbox" id="optConfirmQuit"> <span>Ask before quitting (quitting closes the RBV Browser too)</span></label>
+    </div>
+
+    <div class="group">
+      <div class="caption">Live view</div>
+      <div class="meta">A live picture of the RBV Browser on Home. It shows while the browser is hidden (<i>Hide browser</i>, top right): the browser keeps running off screen and the agent can still use it.</div>
+      <label class="check"><input type="checkbox" id="sLiveAlways"> <span>Also show it while the browser is on screen</span></label>
+      <label class="field"><span>Pictures a second, at most</span><select id="sLiveFps">
+        <option value="0">Paused (one still picture)</option><option value="1">1</option><option value="2">2</option><option value="5">5</option><option value="10">10</option></select>
+        <span class="meta">It is the browser's own screencast: a picture comes only when the page changes, so a still page costs nothing. Pictures are never written to disk; each one replaces the last, and it stops while the window is hidden. Only Save in the bigger view writes a file.</span></label>
+    </div>
+
+    <div class="group">
+      <div class="caption">Appearance</div>
+      <div class="row">
+        <label class="check"><input type="radio" name="theme" value="system"> System</label>
+        <label class="check"><input type="radio" name="theme" value="light"> Light</label>
+        <label class="check"><input type="radio" name="theme" value="dark"> Dark</label>
+      </div>
+    </div>
+
+    <div class="group">
+      <div class="caption">Tabs page</div>
+      <label class="check"><input type="checkbox" id="optScript"> <span>Allow scripts in pages (the console can run JavaScript in the tab you choose)</span></label>
+    </div>
+  </form>
+  <div class="savebar">
+    <button class="primary" id="setSave">Save</button>
+    <button id="setRevert">Undo changes</button>
+    <button id="setDefaults">Restore defaults</button>
+    <span class="meta grow" id="setMsg"></span>
+  </div>
+</div></div>
+</main>
+
+<footer>
+  <div class="grow" id="msg">Ready</div>
+  <div id="connPill" title="Open the Connection page"><span class="dot off" id="pillDot"></span><span id="pillText">Not connected</span></div>
+  <div id="lastLook">The agent: not yet</div>
+  <div class="brand" hidden><img src="/emblem-64.png" alt=""><span data-publisher></span></div>
+</footer>
+<div id="toasts"></div>
+
+<!-- quitting closes the RBV Browser too -->
+<dialog id="quitDlg">
+  <div class="body">
+    <h3>Quit RBV Control?</h3>
+    <div class="sub">The <b>RBV Browser closes too</b>: it belongs to the app. Your sign-ins stay in its profile for next time.
+      Until you open RBV Control again, the agent cannot use your browser.</div>
+    <label class="check"><input type="checkbox" id="quitNoAsk"> <span>Don't ask again</span></label>
+  </div>
+  <div class="foot">
+    <button id="quitYes" class="primary">Quit and close the browser</button>
+    <button id="quitNo">Cancel</button>
+  </div>
+</dialog>
+
+<!-- Yes / No questions -->
+<dialog id="askDlg">
+  <div class="body">
+    <h3 id="askTitle"></h3>
+    <div class="sub" id="askText"></div>
+  </div>
+  <div class="foot">
+    <button id="askYes" class="primary">OK</button>
+    <button id="askNo">Cancel</button>
+  </div>
+</dialog>
+
+<!-- Help › About -->
+<dialog id="aboutDlg">
+  <div class="body">
+    <img class="aboutmark" src="/app-icon-256.png" alt="RBV Control icon">
+    <h3>RBV Control</h3>
+    <div class="sub" id="aboutVersion"></div>
+    <div class="sub" id="aboutPublisher" hidden style="align-items:center;gap:8px;margin-top:6px"><img src="/emblem-64.png" alt="" style="width:22px;height:22px;border-radius:4px"><span data-publisher></span></div>
+    <div class="sub">The laptop side of Remote Browser View: runs the RBV Browser and the SSH tunnel that lets the agent on the server see it, asks you before the agent uses it, and shows a live view of the browser, what happened in it, a page's console and a live log.</div>
+  </div>
+  <div class="foot"><button id="aboutOk" class="primary">OK</button></div>
+</dialog>
+
+<script type="module">
+import { Call, Events } from "/wails/runtime.js";
+
+const S = "main.CDPService.";
+const MAX_LINES = 600;
+
+let selectedEndpoint = null;
+let selectedTab = null;
+let tabsCache = [];
+let settings = null;
+let conn = null;               // connection settings
+let overview = null;
+const reachableBefore = new Map();
+let watchTarget = null;
+let logEntries = [];
+let page = "home";
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const say = (text) => { $("msg").textContent = text || "Ready"; };
+const call = (name, ...args) => Call.ByName(S + name, ...args);
+const when = (iso) => { if (!iso) return null; const d = new Date(iso); return d.getFullYear() < 2000 ? null : d; };
+const hhmmss = (d) => d.toLocaleTimeString("en-GB");
+const hhmm = (d) => d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+function ago(d) {
+  const s = Math.max(0, Math.round((Date.now() - d.getTime()) / 1000));
+  if (s < 60) return s + " s";
+  if (s < 3600) return Math.floor(s / 60) + " min";
+  return Math.floor(s / 3600) + " h " + Math.floor((s % 3600) / 60) + " min";
+}
+
+function toast(text, kind, ms) {
+  const el = document.createElement("div");
+  el.className = "toast " + (kind || "");
+  el.textContent = text;
+  $("toasts").appendChild(el);
+  setTimeout(() => el.remove(), ms || 4500);
+}
+
+function ask(title, text, yesLabel) {
+  $("askTitle").textContent = title;
+  $("askText").textContent = text;
+  $("askYes").textContent = yesLabel || "OK";
+  const dlg = $("askDlg");
+  return new Promise((resolve) => {
+    const done = (v) => { dlg.close(); resolve(v); };
+    $("askYes").onclick = () => done(true);
+    $("askNo").onclick = () => done(false);
+    dlg.addEventListener("cancel", () => done(false), { once: true });
+    dlg.showModal();
+  });
+}
+
+// ── theme ────────────────────────────────────────────────────────────────────────────────────────────────────────────
+const media = window.matchMedia("(prefers-color-scheme: dark)");
+function applyTheme(pref) {
+  document.documentElement.dataset.theme = pref === "system" ? (media.matches ? "dark" : "light") : pref;
+}
+media.addEventListener?.("change", () => { if (settings?.theme === "system") applyTheme("system"); });
+
+// ── build settings (build/brand.json) ────────────────────────────────────────────────────────────────────────────────
+call("Brand").then((b) => {
+  if (b?.defaultServerAddress) $("sHost").placeholder = b.defaultServerAddress;
+  if (!b?.publisher) return;
+  document.querySelectorAll("[data-publisher]").forEach((e) => e.textContent = b.publisher);
+  document.querySelector("footer .brand").hidden = false;
+  $("aboutPublisher").hidden = false;
+  $("aboutPublisher").style.display = "flex";
+}).catch(() => {});
+
+// ── navigation ───────────────────────────────────────────────────────────────────────────────────────────────────────
+function go(name) {
+  page = name;
+  document.body.classList.toggle("home", name === "home");
+  if (name !== "home") closeLightbox();
+  document.querySelectorAll("nav button[data-nav]").forEach((b) => b.classList.toggle("on", b.dataset.nav === name));
+  document.querySelectorAll(".page").forEach((p) => p.classList.toggle("on", (p.dataset.page || p.id.replace("page-", "")) === name));
+  if (name === "home") { renderHome(); syncLive(); } else syncLive();
+  if (name === "logs") { unseenBad = 0; updateBadge(); renderLogs(true); }
+  if (name === "settings") { loadSettingsForm(); renderAccessSeg(); }
+  if (name === "connection") refreshOverview();
+  if (name === "browsers") loadEndpoints(true);
+  if (name === "server") setTimeout(() => $("termIn").focus(), 50);
+  if (name === "journey") loadJourney();
+  attachWatch();
+}
+document.querySelectorAll("nav button[data-nav]").forEach((b) => b.addEventListener("click", () => go(b.dataset.nav)));
+document.addEventListener("click", (ev) => {
+  const t = ev.target.closest("[data-nav-to]");
+  if (!t) return;
+  if (t.dataset.logSrc) setSource(t.dataset.logSrc);
+  go(t.dataset.navTo);
+});
+$("connPill").addEventListener("click", () => go("connection"));
+
+// ══ CONNECTION ═══════════════════════════════════════════════════════════════════════════════════════════════════════
+const TUN_LABEL = { stopped: "Off", connecting: "Connecting…", up: "Up", covered: "Carried by another session", retrying: "Reconnecting", "needs-fix": "Stopped: needs a fix" };
+const TUN_DOT = { stopped: "off", connecting: "warn", up: "ok", covered: "teal", retrying: "warn", "needs-fix": "" };
+const SERVER_LABEL = { UP: "The agent can see your browser", NO_BROWSER: "Tunnel up, no browser behind it", NO_TUNNEL: "No tunnel on the server", UNREACHABLE: "Cannot log in to the server", ERROR: "Check failed" };
+// the link map's stations: a colour and a word or two each
+const TUN_ST = { stopped: "off", connecting: "warn", up: "ok", covered: "teal", retrying: "warn", "needs-fix": "bad" };
+const TUN_SHORT = { stopped: "Off", connecting: "Connecting…", up: "Up", covered: "Shared", retrying: "Reconnecting", "needs-fix": "Needs a fix" };
+const SRV_ST = { UP: "ok", NO_BROWSER: "warn" };
+const SRV_SHORT = { UP: "Can see it", NO_BROWSER: "No browser", NO_TUNNEL: "No tunnel", UNREACHABLE: "Can't log in", ERROR: "Check failed" };
+function mapNode(id, st, text) { const n = $(id); if (n.dataset.st !== st) n.dataset.st = st; $(id + "s").textContent = text; }
+const SERVER_DOT = { UP: "ok", NO_BROWSER: "warn", NO_TUNNEL: "", UNREACHABLE: "", ERROR: "" };
+const facts = (rows) => rows.filter(Boolean).map(([k, v]) => `<dt>${esc(k)}</dt><dd title="${esc(v)}">${esc(v)}</dd>`).join("");
+
+async function refreshOverview() {
+  try { renderOverview(await call("GetOverview")); } catch (e) { say("Could not read the connection: " + e); }
+}
+
+function renderOverview(o) {
+  overview = o;
+  const t = o.tunnel, b = o.browser, d = o.server;
+  // hero
+  $("hero").className = "hero v-" + o.verdict;
+  $("heroTitle").textContent = o.headline;
+  const sub = [];
+  const upSince = when(t.upSince);
+  if (upSince) sub.push("Tunnel up for " + ago(upSince));
+  if (t.state === "retrying" && when(t.nextTry)) sub.push("next try in " + Math.max(0, Math.round((when(t.nextTry) - Date.now()) / 1000)) + " s");
+  const last = when(t.lastServerAt);
+  if (last) sub.push(`Server last opened a connection at ${hhmmss(last)} (${t.serverOpens} this session)`);
+  sub.push("Server: " + o.host);
+  $("heroSub").textContent = sub.join(" · ");
+  const running = t.state !== "stopped" && t.state !== "needs-fix";
+  $("connectBtn").style.display = running ? "none" : "";
+  $("disconnectBtn").style.display = running ? "" : "none";
+  $("restartBtn").style.display = running ? "" : "none";
+
+  // fix box
+  $("fixBox").style.display = t.state === "needs-fix" ? "grid" : "none";
+  $("fixTitle").textContent = t.detail || "";
+  $("fixText").textContent = t.fix || "";
+
+  // browser card
+  $("bDot").className = "dot " + (b.running ? "ok" : "off");
+  $("bState").textContent = b.running ? "Running" : "Closed";
+  $("bFacts").innerHTML = facts([
+    b.running && ["Browser", b.browser],
+    b.running && ["Tabs", String(b.tabs)],
+    ["Port", "127.0.0.1:" + b.port],
+    ["Profile", b.profile],
+  ]);
+  $("bStart").style.display = b.running ? "none" : "";
+  $("bClose").style.display = b.running ? "" : "none";
+  $("bTabs").style.display = b.running ? "" : "none";
+  renderHideBtn();
+
+  // tunnel card
+  $("tDot").className = "dot " + (TUN_DOT[t.state] ?? "off");
+  $("tState").textContent = TUN_LABEL[t.state] || t.state;
+  $("tDetail").textContent = t.detail || "";
+  $("tFacts").innerHTML = facts([
+    upSince && ["Up since", hhmmss(upSince)],
+    t.pid && ["ssh pid", String(t.pid)],
+    t.attempts > 1 && ["Attempts", String(t.attempts)],
+    ["Server opens", String(t.serverOpens || 0)],
+  ]);
+  const live = t.state === "up" || t.state === "covered";
+  $("link1").classList.toggle("live", live && b.running);
+  $("link2").classList.toggle("live", live && d && d.state === "UP");
+  mapNode("lmB", b.running ? "ok" : "off", b.running ? "Running" : "Closed");
+  mapNode("lmT", TUN_ST[t.state] || "off", TUN_SHORT[t.state] || t.state);
+  mapNode("lmS", d && d.state ? (SRV_ST[d.state] || "bad") : "off", d && d.state ? (SRV_SHORT[d.state] || d.state) : "Not checked");
+
+  // server card
+  if (d && d.state) {
+    $("dDot").className = "dot " + (SERVER_DOT[d.state] ?? "");
+    $("dState").textContent = SERVER_LABEL[d.state] || d.state;
+    $("dDetail").textContent = d.detail || "";
+    const checked = when(d.checkedAt);
+    $("dFacts").innerHTML = facts([
+      checked && ["Checked", hhmmss(checked) + " (" + ago(checked) + " ago)"],
+      d.owner && ["Held by", `sshd ${d.owner.pid}${d.owner.interactive ? " (a terminal)" : ""}`],
+      d.browser && ["Sees", d.browser],
+    ]);
+    $("dRelease").style.display = d.state === "NO_BROWSER" && d.owner && !d.owner.interactive ? "" : "none";
+  }
+
+  // nav + footer
+  const vcol = { ok: "var(--ok)", partial: "#e0a800", off: "var(--off)", problem: "var(--bad)" }[o.verdict];
+  $("navDot").style.background = vcol;
+  $("pillDot").className = "dot " + ({ ok: "ok", partial: "warn", off: "off", problem: "" }[o.verdict]);
+  $("pillText").textContent = { ok: "The agent can see it", partial: "Partly connected", off: "Not connected", problem: "Needs a fix" }[o.verdict];
+  $("lastLook").textContent = last ? "The agent looked " + hhmm(last) : "The agent: not yet";
+}
+
+async function act(fn, busyText, doneText) {
+  if (busyText) say(busyText);
+  try { const r = await fn(); say(typeof r === "string" && r ? r : doneText || ""); return r; }
+  catch (e) { say(String(e)); toast(String(e), "bad", 7000); }
+  finally { refreshOverview(); }
+}
+$("connectBtn").addEventListener("click", () => act(() => call("Connect"), "Connecting…"));
+$("disconnectBtn").addEventListener("click", () => act(() => call("Disconnect"), "Disconnecting…", "Disconnected. The RBV Browser stays open."));
+$("restartBtn").addEventListener("click", () => act(() => call("RestartTunnel"), "Restarting the tunnel…", "Tunnel restarted."));
+$("bStart").addEventListener("click", () => act(() => call("LaunchRBVBrowser", ""), "Starting the RBV Browser…"));
+$("bClose").addEventListener("click", async () => {
+  if (!(await ask("Close the RBV Browser", "Close the RBV Browser window? Its profile and logins are kept. The agent will not see anything until it is started again.", "Close it"))) return;
+  act(() => call("CloseRBVBrowser"), "Closing the RBV Browser…", "RBV Browser closed.");
+});
+$("bTabs").addEventListener("click", () => go("browsers"));
+$("tCopy").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText(overview?.tunnel?.command || ""); toast("ssh command copied", "ok"); } catch (e) { say("Could not copy: " + e); }
+});
+async function checkServer() {
+  $("dCheck").disabled = true;
+  $("dState").textContent = "Checking from the server…";
+  say("Asking the server…");
+  try {
+    const d = await call("CheckServer");
+    toast(SERVER_LABEL[d.state] ? SERVER_LABEL[d.state] + "." : d.state, d.state === "UP" ? "ok" : "bad");
+    say(d.detail);
+  } catch (e) { say(String(e)); }
+  finally { $("dCheck").disabled = false; refreshOverview(); }
+}
+$("dCheck").addEventListener("click", checkServer);
+$("dRelease").addEventListener("click", async () => {
+  if (!(await ask("Release the stale forward", "End the SSH session on the server that holds the agent's port but reaches no browser? The server refuses if it is an interactive terminal. The tunnel then reconnects.", "Release"))) return;
+  const r = await act(() => call("ReleaseStale"), "Releasing on the server…");
+  if (r) toast(r, "ok");
+});
+
+document.addEventListener("click", async (ev) => {
+  const b = ev.target.closest("[data-do]");
+  if (!b) return;
+  if (b.dataset.do === "terminal") {
+    try { await call("OpenSSHTerminal"); say("Opened an SSH terminal. Answer any question there, then close it."); }
+    catch (e) { say(String(e)); toast(String(e), "bad"); }
+  } else if (b.dataset.do === "test-login") {
+    say("Testing the login to the server…");
+    $("loginOut").textContent = "Testing…";
+    try {
+      const r = await call("TestLogin");
+      const good = r.code === 0;
+      $("loginOut").textContent = r.output;
+      toast(r.output, good ? "ok" : "bad", 8000);
+      say(r.output);
+      termPrint(r.command + "   (login test)", r.output, r.code, r.tookMs);
+    } catch (e) { say(String(e)); }
+  }
+});
+
+// Server activity timeline
+const activity = [];
+function renderActivity() {
+  $("actCount").textContent = activity.length ? activity.length + " this session" : "none yet";
+  $("actList").innerHTML = activity.length
+    ? activity.slice(-40).reverse().map((d) => `<div class="tl"><span class="t">${hhmmss(d)}</span><span>The server opened a connection to your browser</span></div>`).join("")
+    : '<div class="empty">Nothing yet this session.</div>';
+}
+let lastToastAt = 0;
+Events.On("server-activity", (ev) => {
+  activity.push(new Date(ev.data || Date.now()));
+  if (activity.length > 500) activity.splice(0, activity.length - 500);
+  renderActivity();
+});
+Events.On("overview", (ev) => renderOverview(ev.data));
+
+// ══ LOGS ═════════════════════════════════════════════════════════════════════════════════════════════════════════════
+const allLogs = [];
+let lastSeq = 0;
+let unseenBad = 0;
+let logSrc = "";
+const LEVELS = { debug: 0, info: 1, warn: 2, error: 3 };
+function setSource(src) {
+  logSrc = src;
+  document.querySelectorAll("#srcChips .chip").forEach((c) => c.classList.toggle("on", c.dataset.src === src));
+  renderLogs(true);
+}
+document.querySelectorAll("#srcChips .chip").forEach((c) => c.addEventListener("click", () => setSource(c.dataset.src)));
+function logPasses(e) {
+  if (logSrc && e.source !== logSrc) return false;
+  if (LEVELS[e.level] < LEVELS[$("lvSel").value]) return false;
+  const q = $("lgFilter").value.trim().toLowerCase();
+  return !q || e.text.toLowerCase().includes(q) || e.source.includes(q);
+}
+const logRow = (e) => `<div class="lg l-${e.level} s-${esc(e.source)}"><span class="t">${hhmmss(new Date(e.at))}</span><span class="lv">${e.level}</span><span class="src">${esc(e.source)}</span><span class="tx">${esc(e.text)}</span></div>`;
+function renderLogs(full) {
+  const box = $("logs");
+  $("lgClear").disabled = $("lgCopy").disabled = !allLogs.length;
+  const shown = allLogs.filter(logPasses);
+  if (full) box.innerHTML = shown.slice(-2000).map(logRow).join("");
+  if ($("lgFollow").checked) box.scrollTop = box.scrollHeight;
+  $("lgMeta").textContent = `${shown.length} of ${allLogs.length} lines shown · newest at the bottom`;
+}
+function renderMini() {
+  const rows = allLogs.filter((e) => e.level !== "debug").slice(-12);
+  $("miniLog").innerHTML = rows.length ? rows.map((e) =>
+    `<div class="mlg l-${e.level}"><div class="mh"><span>${hhmmss(new Date(e.at))}</span><b>${esc(e.source)}</b></div><div class="mt">${esc(e.text)}</div></div>`).join("")
+    : '<div class="empty">No log lines yet.</div>';
+  $("miniLog").scrollTop = $("miniLog").scrollHeight;
+}
+function updateBadge() {
+  const b = $("logBadge");
+  b.style.display = unseenBad ? "block" : "none";
+  b.textContent = unseenBad > 99 ? "99+" : String(unseenBad);
+}
+function addLog(e) {
+  if (e.seq <= lastSeq) return;
+  lastSeq = e.seq;
+  allLogs.push(e);
+  if (allLogs.length > 4000) allLogs.splice(0, allLogs.length - 4000);
+  if (page === "logs" && logPasses(e)) {
+    $("logs").insertAdjacentHTML("beforeend", logRow(e));
+    renderLogs(false);
+  }
+  if (page !== "logs" && (e.level === "warn" || e.level === "error")) { unseenBad++; updateBadge(); }
+  renderMini();
+}
+Events.On("log", (ev) => addLog(ev.data));
+["lvSel", "lgFilter"].forEach((id) => $(id).addEventListener("input", () => renderLogs(true)));
+$("lvSel").addEventListener("change", () => renderLogs(true));
+$("lgClear").addEventListener("click", async () => { allLogs.length = 0; await call("ClearLog").catch(() => {}); renderLogs(true); renderMini(); });
+$("lgFolder").addEventListener("click", () => call("OpenLogFolder").catch((e) => say(String(e))));
+$("lgCopy").addEventListener("click", async () => {
+  const text = allLogs.filter(logPasses).map((e) => `${hhmmss(new Date(e.at))}  ${e.level.padEnd(5)} ${e.source.padEnd(8)} ${e.text}`).join("\n");
+  try { await navigator.clipboard.writeText(text); toast("Copied " + text.split("\n").length + " lines", "ok"); } catch (e) { say("Could not copy: " + e); }
+});
+$("lgVerbose").addEventListener("change", async () => {
+  if (!conn) return;
+  const c = { ...conn, verbose: $("lgVerbose").checked };
+  try { await call("SaveConnSettings", c); conn = c; if (c.verbose) $("lvSel").value = "debug"; renderLogs(true); say(c.verbose ? "Showing ssh's detailed lines" : "Hiding ssh's detailed lines"); }
+  catch (e) { say(String(e)); }
+});
+
+// ══ SERVER CONSOLE ═════════════════════════════════════════════════════════════════════════════════════════════════════
+const history = [];
+let histPos = -1;
+function termPrint(cmd, out, code, ms) {
+  const t = $("term");
+  t.insertAdjacentHTML("beforeend",
+    `<div class="cmd"><span class="ps">server$</span> ${esc(cmd)}</div><div class="out">${esc((out || "").replace(/\s+$/, ""))}</div>` +
+    `<div class="exit${code ? " bad" : ""}">exit ${code} · ${ms} ms · ${hhmmss(new Date())}</div>`);
+  t.scrollTop = t.scrollHeight;
+}
+async function runRBV(args) {
+  args = args.trim();
+  if (!args) return;
+  history.push(args); histPos = history.length;
+  const t = $("term");
+  t.insertAdjacentHTML("beforeend", `<div class="cmd" id="pending"><span class="ps">server$</span> rbv ${esc(args)}  <span style="color:#767676">running…</span></div>`);
+  t.scrollTop = t.scrollHeight;
+  try {
+    const r = await call("RunRBV", args);
+    $("pending")?.remove();
+    termPrint(r.command, r.output, r.code, r.tookMs);
+  } catch (e) {
+    $("pending")?.remove();
+    termPrint("rbv " + args, String(e), 1, 0);
+  }
+}
+$("termForm").addEventListener("submit", (ev) => { ev.preventDefault(); const v = $("termIn").value; if (!v.trim()) return; $("termIn").value = ""; runRBV(v); });
+$("termIn").addEventListener("keydown", (ev) => {
+  if (ev.key === "ArrowUp" && history.length) { ev.preventDefault(); histPos = Math.max(0, histPos - 1); $("termIn").value = history[histPos]; }
+  if (ev.key === "ArrowDown" && history.length) { ev.preventDefault(); histPos = Math.min(history.length, histPos + 1); $("termIn").value = history[histPos] || ""; }
+});
+document.querySelectorAll("#quick [data-rbv]").forEach((b) => b.addEventListener("click", () => runRBV(b.dataset.rbv)));
+$("termClear").addEventListener("click", () => { $("term").innerHTML = ""; });
+
+// ══ SETTINGS ═════════════════════════════════════════════════════════════════════════════════════════════════════════
+const CONN_FIELDS = [
+  ["sHost", "host", "text"], ["sSSHPort", "sshPort", "num"], ["sRemotePort", "remotePort", "num"], ["sRemoteRBV", "remoteRbv", "text"],
+  ["sIdentity", "identityFile", "text"], ["sSSHPath", "sshPath", "text"], ["sLocalPort", "localPort", "num"],
+  ["sProfile", "browserProfile", "text"], ["sBrowserPath", "browserPath", "text"], ["sLaunchWith", "launchWithConnect", "bool"],
+  ["sLiveAlways", "liveAlways", "bool"], ["sLiveFps", "liveFps", "num"], ["sAutoConnect", "autoConnect", "bool"], ["sStartWin", "startWithWindows", "bool"],
+["sHeal", "autoHeal", "bool"], ["sKeep", "keepAliveSecs", "num"], ["sRetry", "retrySecs", "num"],
+  ["sActivity", "showActivity", "bool"], ["sVerbose", "verbose", "bool"],
+  ["sGrant", "grantMins", "num"], ["sOnDemand", "startBrowserOnDemand", "bool"],
+  ["sJourney", "journey", "bool"], ["sJourneyDays", "journeyDays", "num"], ["sStartDocked", "startDocked", "bool"],
+];
+const OPT_FIELDS = [["optScript", "allowScript"], ["optConfirmQuit", "confirmQuit"]];
+let dirty = false;
+
+function fillConn(c) {
+  for (const [id, key, kind] of CONN_FIELDS) {
+    if (kind === "bool") $(id).checked = !!c[key]; else $(id).value = c[key] ?? "";
+  }
+}
+async function loadSettingsForm() {
+  try {
+    conn = await call("GetConnSettings");
+    settings = await call("GetSettings");
+  } catch (e) { $("setMsg").textContent = String(e); return; }
+  fillConn(conn);
+  document.querySelectorAll('input[name="theme"]').forEach((r) => r.checked = r.value === settings.theme);
+  for (const [id, key] of OPT_FIELDS) $(id).checked = !!settings[key];
+  dirty = false;
+  renderSaveBar();
+  $("setMsg").textContent = "";
+  call("LogFolder").then((f) => { $("cfgPath").textContent = f; $("logPath").textContent = f + "\\rbv-control.log"; }).catch(() => {});
+  call("SSHPath").then((p) => { $("sshFound").textContent = "Using: " + p; }).catch(() => {});
+  call("PublicKeys").then((keys) => {
+    $("keys").innerHTML = (keys || []).length ? keys.map((k, i) => `<div class="key"><code title="${esc(k.file)}">${esc(k.key)}</code><button type="button" class="small" data-key="${i}">Copy</button></div>`).join("")
+      : '<div class="meta">No public keys found in ~/.ssh on this laptop.</div>';
+    $("keys").querySelectorAll("[data-key]").forEach((b) => b.addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(keys[Number(b.dataset.key)].key); toast("Public key copied. Add it to ~/.ssh/authorized_keys on the server.", "ok", 7000); } catch (e) { say(String(e)); }
+    }));
+  }).catch(() => {});
+}
+function readConn() {
+  const c = { ...conn };
+  for (const [id, key, kind] of CONN_FIELDS) {
+    if (kind === "bool") c[key] = $(id).checked;
+    else if (kind === "num") c[key] = Number($(id).value) || 0;
+    else c[key] = $(id).value.trim();
+  }
+  return c;
+}
+function renderSaveBar() { $("setSave").disabled = !dirty; $("setRevert").disabled = !dirty; }
+$("setForm").addEventListener("input", () => { dirty = true; $("setMsg").textContent = "Unsaved changes"; renderSaveBar(); });
+$("setForm").addEventListener("change", () => { dirty = true; $("setMsg").textContent = "Unsaved changes"; renderSaveBar(); });
+document.querySelectorAll('input[name="theme"]').forEach((r) => r.addEventListener("change", () => applyTheme(r.value)));
+$("setSave").addEventListener("click", async () => {
+  const c = readConn();
+  const st = { ...(settings || {}), theme: document.querySelector('input[name="theme"]:checked')?.value ?? "system" };
+  for (const [id, key] of OPT_FIELDS) st[key] = $(id).checked;
+  try {
+    const msg = await call("SaveConnSettings", c);
+    await call("SaveSettings", st);
+    conn = c; settings = st; dirty = false;
+    $("setMsg").textContent = msg;
+    $("lgVerbose").checked = !!c.verbose;
+    toast(msg, "ok");
+    setTabButtons(); updateScriptNote(); refreshOverview(); syncLive(); renderSaveBar();
+  } catch (e) { $("setMsg").textContent = String(e); toast(String(e), "bad", 7000); }
+});
+$("setRevert").addEventListener("click", () => { loadSettingsForm(); if (settings) applyTheme(settings.theme); });
+$("setDefaults").addEventListener("click", async () => {
+  try { fillConn(await call("DefaultConn")); dirty = true; renderSaveBar(); $("setMsg").textContent = "Defaults loaded. Save to keep them."; } catch (e) { say(String(e)); }
+});
+
+// ══ TABS (the RBV Browser's tabs, and a tab's console) ═══════════════════════════════════════════════════════════════
+const rbvURL = () => "http://127.0.0.1:" + (conn?.localPort || 9222);
+async function loadEndpoints(quiet) { // the RBV Browser is the only browser now
+  selectedEndpoint = rbvURL();
+  await loadTabs(quiet);
+}
+function renderTabsHead(running) {
+  $("tbDot").className = "dot " + (running ? "ok" : "off");
+  $("tbStart").style.display = running ? "none" : "";
+  $("tbMeta").textContent = running ? `${(overview?.browser?.browser || "").split("/")[0].replace("Edg", "Edge")} · ${tabsCache.length} tab${tabsCache.length === 1 ? "" : "s"} · the browser the agent sees` : "Not open. Start it here, or it opens by itself when the agent is allowed in.";
+  $("tabFilter").disabled = !running;
+}
+$("tbStart").addEventListener("click", async () => {
+  $("tbStart").disabled = true;
+  await act(() => call("LaunchRBVBrowser", ""), "Starting the RBV Browser…");
+  $("tbStart").disabled = false;
+  loadTabs();
+});
+
+function clearTabs() {
+  selectedTab = null;
+  tabsCache = [];
+  $("tabList").innerHTML = '<div class="item empty">The RBV Browser is not open.</div>';
+  setTabButtons();
+  renderTabsHead(false);
+  attachWatch();
+}
+
+function setTabButtons() {
+  const on = !!selectedTab;
+  for (const id of ["backBtn", "fwdBtn", "reloadBtn", "closeTabBtn"]) $(id).disabled = !on;
+  $("liveHereBtn").disabled = !on;
+  $("runBtn").disabled = !on || !settings?.allowScript;
+  $("paneTab").textContent = selectedTab ? selectedTab.title || selectedTab.url : "";
+}
+
+function visibleTabs() {
+  const f = $("tabFilter").value.trim().toLowerCase();
+  if (!f) return tabsCache;
+  return tabsCache.filter((t) => (t.title || "").toLowerCase().includes(f) || (t.url || "").toLowerCase().includes(f));
+}
+
+function renderTabs() {
+  const list = visibleTabs();
+  if (!tabsCache.length) { $("tabList").innerHTML = '<div class="item empty">No pages open.</div>'; return; }
+  if (!list.length) { $("tabList").innerHTML = '<div class="item empty">No tab matches the filter.</div>'; return; }
+  $("tabList").innerHTML = list.map((t) => {
+    const sel = selectedTab && selectedTab.id === t.id ? " sel" : "";
+    return `<div class="item tab${sel}" data-id="${esc(t.id)}" tabindex="-1">
+      <div class="title">${esc(t.title || "(untitled)")}</div>
+      <div class="url">${esc(t.url)}</div></div>`;
+  }).join("");
+}
+
+async function loadTabs(quiet) {
+  if (!selectedEndpoint) { clearTabs(); return; }
+  try {
+    const tabs = (await call("Tabs", selectedEndpoint)) || [];
+    tabsCache = tabs;
+    renderTabsHead(true);
+    if (!tabs.length) {
+      selectedTab = null;
+      renderTabs();
+      setTabButtons();
+      attachWatch();
+      return;
+    }
+    selectedTab = (selectedTab && tabs.find((t) => t.id === selectedTab.id)) || tabs[0];
+    renderTabs();
+    setTabButtons();
+    attachWatch();
+    if (!quiet) say(`${tabs.length} tab${tabs.length === 1 ? "" : "s"}`);
+  } catch (e) {
+    clearTabs();
+  }
+}
+
+function selectTab(tab) {
+  selectedTab = tab;
+  document.querySelectorAll("#tabList .tab").forEach((c) => c.classList.toggle("sel", c.dataset.id === tab?.id));
+  setTabButtons();
+  attachWatch();
+}
+
+$("tabList").addEventListener("click", (ev) => {
+  const card = ev.target.closest(".tab");
+  if (!card) return;
+  selectTab(tabsCache.find((t) => t.id === card.dataset.id) || null);
+  $("tabList").focus();
+});
+
+$("tabList").addEventListener("keydown", (ev) => {
+  const list = visibleTabs();
+  if (!list.length) return;
+  const i = Math.max(0, list.findIndex((t) => selectedTab && t.id === selectedTab.id));
+  if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
+    ev.preventDefault();
+    const next = list[Math.min(list.length - 1, Math.max(0, i + (ev.key === "ArrowDown" ? 1 : -1)))];
+    selectTab(next);
+    document.querySelector(`#tabList .tab[data-id="${CSS.escape(next.id)}"]`)?.scrollIntoView({ block: "nearest" });
+  } else if (ev.key === "Delete") {
+    ev.preventDefault();
+    closeSelectedTab();
+  }
+});
+
+$("tabFilter").addEventListener("input", renderTabs);
+
+async function closeSelectedTab() {
+  if (!selectedTab) return;
+  const tab = selectedTab;
+  const ok = await ask("Close tab", `Close "${tab.title || tab.url}"?`, "Close tab");
+  if (!ok) return;
+  try {
+    await call("CloseTab", selectedEndpoint, tab.id);
+    selectedTab = null;
+    await loadTabs(false);
+    say("Tab closed.");
+  } catch (e) { say(String(e)); }
+}
+$("closeTabBtn").addEventListener("click", closeSelectedTab);
+$("reloadBtn").addEventListener("click", async () => {
+  if (!selectedTab) return;
+  try { await call("ReloadTab", selectedTab.wsUrl); say("Reloading…"); setTimeout(() => loadTabs(true), 800); }
+  catch (e) { say(String(e)); }
+});
+$("backBtn").addEventListener("click", () => historyStep(-1));
+$("fwdBtn").addEventListener("click", () => historyStep(1));
+async function historyStep(delta) {
+  if (!selectedTab) return;
+  try { await call("HistoryStep", selectedTab.wsUrl, delta); setTimeout(() => loadTabs(true), 800); }
+  catch (e) { say(String(e)); }
+}
+
+$("liveHereBtn").addEventListener("click", () => {
+  if (!selectedTab) return;
+  liveTabId = selectedTab.id;
+  if (!liveWanted()) { conn = { ...(conn || {}), liveAlways: true }; call("SetLiveAlways", true).catch(() => {}); }
+  goHome();
+});
+
+// The page stream is attached only while the Browsers page is open on a tab.
+async function attachWatch() {
+  const want = page === "browsers" && selectedTab ? selectedTab.wsUrl : null;
+  if (want === watchTarget) return;
+  if (watchTarget !== null) { await call("StopWatch").catch(() => {}); }
+  if (watchTarget !== want) logEntries = [];
+  watchTarget = want;
+  if (want) {
+    try { await call("WatchPage", want); }
+    catch (e) { say(String(e)); watchTarget = null; }
+  }
+  renderLog();
+  $("runBtn").disabled = !selectedTab || !settings?.allowScript;
+  updateScriptNote();
+}
+
+function updateScriptNote() {
+  $("scriptNote").textContent = settings?.allowScript
+    ? "Runs in the selected page. The result or any error shows above."
+    : "Scripts are off. Turn on 'Allow scripts in pages' in Settings to use this.";
+  $("script").disabled = !settings?.allowScript;
+}
+
+function lineFor(e) {
+  const k = e.kind;
+  let cls = "lv-" + (e.level || k);
+  let label = k;
+  if (k === "request") { label = "→ " + (e.method || "GET"); cls = "lv-request"; }
+  if (k === "response") { cls = e.status >= 400 ? "lv-response-bad" : "lv-response-ok"; label = "← " + e.status; }
+  if (k === "failed") { label = "failed"; }
+  if (k === "exception") { label = "error"; }
+  const time = new Date(e.at).toLocaleTimeString("en-GB");
+  const body = k === "request" || k === "response" || k === "failed" ? `${e.url || ""}${e.text ? " · " + e.text : ""}` : `${e.text}${e.url ? "  (" + e.url + ")" : ""}`;
+  return `<div class="ln ${cls}"><span class="k">${time}</span><span class="k">${esc(label)}</span>${esc(body)}</div>`;
+}
+
+function passes(e) {
+  const kind = $("logKind").value;
+  const text = $("logFilter").value.trim().toLowerCase();
+  if (kind === "console" && !["console", "log", "exception"].includes(e.kind)) return false;
+  if (kind === "errors" && !(e.level === "error" || e.level === "warning" || e.kind === "failed" || e.kind === "exception" || (e.kind === "response" && e.status >= 400))) return false;
+  if (kind === "network" && !["request", "response", "failed"].includes(e.kind)) return false;
+  if (text && !`${e.text || ""} ${e.url || ""} ${e.method || ""}`.toLowerCase().includes(text)) return false;
+  return true;
+}
+
+function renderLog() {
+  const shown = logEntries.filter(passes);
+  $("logView").innerHTML = shown.length ? shown.map(lineFor).join("")
+    : `<div class="hint">${watchTarget ? (logEntries.length ? "Nothing matches the filter." : "Nothing from this tab yet: messages and requests show here as they happen.")
+                                       : "Pick a tab above to watch its console and network here."}</div>`;
+  if (!$("logPause").checked) $("logView").scrollTop = $("logView").scrollHeight;
+  $("logMeta").textContent = `${shown.length} of ${logEntries.length} lines` + (watchTarget ? "" : " · pick a tab to watch it");
+}
+["logKind", "logFilter"].forEach((id) => $(id).addEventListener("input", renderLog));
+$("logKind").addEventListener("change", renderLog);
+$("logClear").addEventListener("click", () => { logEntries = []; renderLog(); });
+
+Events.On("cdp-entry", (ev) => {
+  const d = ev.data;
+  if (!d || d.target !== watchTarget || $("logPause").checked) return;
+  logEntries.push(d.entry);
+  if (logEntries.length > MAX_LINES) logEntries.splice(0, logEntries.length - MAX_LINES);
+  renderLog();
+});
+Events.On("cdp-watch-ended", (ev) => {
+  if (ev.data && ev.data.target === watchTarget) say("The console stream stopped: " + ev.data.error);
+});
+
+$("runBtn").addEventListener("click", runScript);
+$("script").addEventListener("keydown", (ev) => { if (ev.key === "Enter" && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); runScript(); } });
+async function runScript() {
+  if (!selectedTab) return;
+  const src = $("script").value;
+  const out = $("scriptOut");
+  out.style.display = "block";
+  out.textContent = "Running…";
+  try {
+    const result = await call("Eval", selectedTab.wsUrl, src);
+    out.textContent = "← " + result;
+  } catch (e) {
+    out.textContent = "✕ " + String(e);
+  }
+}
+
+// ── menus and remote commands ────────────────────────────────────────────────────────────────────────────────────────
+async function openAbout() {
+  let v = "";
+  try { v = await call("AppVersion"); } catch (e) { v = ""; }
+  $("aboutVersion").textContent = "Version " + (v || "dev");
+  $("aboutDlg").showModal();
+}
+$("aboutOk").addEventListener("click", () => $("aboutDlg").close());
+
+async function refreshAll() { await loadEndpoints(); if (selectedEndpoint) await loadTabs(); refreshOverview(); }
+
+Events.On("menu-options", () => goAdvanced("settings"));
+Events.On("menu-about", openAbout);
+Events.On("menu-refresh", refreshAll);
+Events.On("menu-shot", goHome);
+Events.On("menu-shot-full", goHome);
+Events.On("menu-save-shot", saveLive);
+Events.On("menu-page", (ev) => { if (ev.data === "console") goAdvanced("browsers"); else goHome(); });
+Events.On("menu-nav", (ev) => (ev.data === "home" ? goHome() : goAdvanced(ev.data)));
+Events.On("menu-connect", () => $("connectBtn").click());
+Events.On("menu-disconnect", () => act(() => call("Disconnect"), "Disconnecting…", "Disconnected."));
+Events.On("menu-restart", () => act(() => call("RestartTunnel"), "Restarting the tunnel…", "Tunnel restarted."));
+Events.On("menu-check", () => { goAdvanced("connection"); checkServer(); });
+Events.On("menu-rbv-start", () => act(() => call("LaunchRBVBrowser", ""), "Starting the RBV Browser…"));
+Events.On("refresh", refreshAll);
+Events.On("notice", (ev) => say(ev.data));
+
+// Quitting closes the RBV Browser too: the user says so once (or ticks "don't ask again").
+Events.On("confirm-quit", () => {
+  const dlg = $("quitDlg");
+  if (dlg.open) return;
+  $("quitNoAsk").checked = false;
+  dlg.showModal();
+  $("quitNo").focus();
+});
+$("quitNo").addEventListener("click", () => $("quitDlg").close());
+$("quitYes").addEventListener("click", async () => {
+  $("quitDlg").close();
+  if ($("quitNoAsk").checked) { try { await call("SaveSettings", { ...(settings || {}), confirmQuit: false }); } catch (e) {} }
+  say("Closing the RBV Browser and quitting…");
+  try { await call("QuitNow"); } catch (e) { say(String(e)); }
+});
+
+// ── live traffic between the server, the tunnel and the browser ──────────────────────────────────────────────────────
+// The app forwards the tunnel through a byte-counting relay, so this is real traffic, not a guess: teal dots run
+// leftwards for what the server (the agent) sends to the browser, green dots rightwards for what comes back.
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let trafficIdle = null;
+function fmtBytes(n) {
+  if (n < 1024) return n + " B";
+  if (n < 1048576) return (n / 1024).toFixed(n < 10240 ? 1 : 0) + " KB";
+  return (n / 1048576).toFixed(n < 10485760 ? 1 : 0) + " MB";
+}
+function pktCount(rate, secs) {
+  const bytes = rate * (secs || 0.25);
+  if (bytes <= 0) return 0;
+  return Math.min(5, 1 + Math.floor(Math.log10(Math.max(1, bytes / 200))));
+}
+function spawnPkt(rail, dir, big, delay) {
+  setTimeout(() => {
+    const p = document.createElement("span"); // a bead that runs the length of the rail (CSS), then goes
+    p.className = "lm-bead " + dir;
+    p.addEventListener("animationend", () => p.remove());
+    rail.appendChild(p);
+  }, delay);
+}
+function flow(dir, n, big) {
+  if (reduceMotion || !n || document.hidden || page !== "connection") return;
+  // a byte crosses both links: browser→tunnel→server for answers, the reverse for the agent's commands
+  const rail = (id) => $(id).querySelector(".lm-rail");
+  const [first, second] = dir === "r" ? [rail("link1"), rail("link2")] : [rail("link2"), rail("link1")];
+  for (let i = 0; i < n; i++) {
+    const d = i * (220 / n) + Math.random() * 30;
+    spawnPkt(first, dir, big, d);
+    spawnPkt(second, dir, big, d + 600);
+  }
+}
+function renderTraffic(t) {
+  if (!t) return;
+  const moving = t.toBrowser > 0 || t.toServer > 0;
+  for (const id of ["link1", "link2"]) $(id).classList.toggle("flowing", moving || t.open > 0);
+  $("cardTunnel").classList.toggle("attached", t.open > 0);
+  flow("l", pktCount(t.toBrowser, t.secs), t.toBrowser > 50000);
+  flow("r", pktCount(t.toServer, t.secs), t.toServer > 50000);
+  const parts = [];
+  if (moving || t.open > 0) {
+    parts.push(`<span class="tr-l" title="The agent's commands, the server to the browser">◀ <b>${fmtBytes(t.toBrowser)}/s</b></span>`);
+    parts.push(`<span class="tr-r" title="Pages and screenshots, the browser to the server">▶ <b>${fmtBytes(t.toServer)}/s</b></span>`);
+    parts.push(`<span>${t.open} open</span>`);
+  } else if (t.total > 0) {
+    parts.push(`<span>Idle · ${t.total} connection${t.total === 1 ? "" : "s"}, ${fmtBytes(t.sumBrowser + t.sumServer)} this session</span>`);
+  } else {
+    parts.push(`<span>No traffic yet</span>`);
+  }
+  $("tTraffic").innerHTML = parts.join("");
+  clearTimeout(trafficIdle);
+  if (moving || t.open > 0) trafficIdle = setTimeout(() => renderTraffic({ ...t, toBrowser: 0, toServer: 0, open: 0 }), 3000);
+}
+Events.On("traffic", (ev) => renderTraffic(ev.data));
+
+// ══ HOME ═════════════════════════════════════════════════════════════════════════════════════════════════════════════
+// The everyday screen: what the agent is doing, whether it may, and a way to stop it. Advanced holds everything else.
+let acc = null;                 // AccessState from the app
+let acts = [];                  // Activity, oldest first
+let lastTraffic = { toBrowser: 0, at: 0 };
+let gateDismissed = "";
+const ACT_ICON = {
+  look: '<path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
+  open: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+  click: '<path d="M6 3.5l12 5.7-5.2 1.7-1.8 5.4z"/><path d="M12.8 11l4.6 4.6"/>',
+  type: '<rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M9 10h.01M12 10h.01M15 10h.01M18 10h.01M7 14h10"/>',
+  script: '<path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/>',
+  download: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+  resize: '<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>',
+  tabs: '<rect x="3" y="5" width="18" height="15" rx="2"/><path d="M3 9h18M8 5v4"/>',
+  clear: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+  allow: '<path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/>',
+  deny: '<circle cx="12" cy="12" r="9"/><path d="M8.5 15.5l7-7"/>',
+  stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>',
+  ask: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.6 2.6 0 0 1 5 1c0 1.7-2.5 2.3-2.5 3.5M12 17h.01"/>',
+  expire: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  mode: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
+  other: '<circle cx="12" cy="12" r="9"/><path d="M12 8v4l2 2"/>',
+  tabopen: '<rect x="3" y="5" width="18" height="15" rx="2"/><path d="M3 9h18M12 12v5M9.5 14.5h5"/>',
+  tabclose: '<rect x="3" y="5" width="18" height="15" rx="2"/><path d="M3 9h18M10 12.5l4 4M14 12.5l-4 4"/>',
+  site: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+  page: '<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/>',
+  signin: '<rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v2"/>',
+};
+const PERM_KINDS = new Set(["allow", "deny", "stop", "ask", "expire", "mode"]);
+const icon = (k) => `<svg viewBox="0 0 24 24">${ACT_ICON[k] || ACT_ICON.other}</svg>`;
+function rel(d) {
+  const s = Math.round((Date.now() - d.getTime()) / 1000);
+  if (s < 45) return "now";
+  if (s < 3600) return Math.round(s / 60) + " min ago";
+  return hhmm(d);
+}
+function goHome() { go("home"); }
+function goAdvanced(name) { go(name || "connection"); }
+
+// ── narrow: the docked panel, or any slim window, gets the one-column layout (CSS body.narrow) ──
+const narrowMQ = matchMedia("(max-width: 720px)");
+function applyNarrow() { document.body.classList.toggle("narrow", narrowMQ.matches); }
+narrowMQ.addEventListener?.("change", applyNarrow);
+applyNarrow();
+
+// ── docking beside the RBV Browser ──
+let dockSt = null;
+function applyDock(st) {
+  dockSt = st || dockSt;
+  const d = dockSt || {};
+  document.body.classList.toggle("docked", !!(d.docked && d.supported));
+  const b = $("dockBtn");
+  b.style.display = d.supported ? "" : "none";
+  b.classList.toggle("on", !!d.docked);
+  b.querySelector("span").textContent = d.docked ? "Undock" : "Dock";
+  b.title = d.docked ? "Undock: back to the full window" : "Dock RBV Control as a slim panel beside the RBV Browser; it moves, sizes and minimises with it";
+  const closedNote = /closed/.test(d.note || "");
+  const show = !!(d.docked && !d.attached && d.note && !(closedNote && liveWanted())); // a closed browser: the live view says so when it shows
+  $("dockBanner").classList.toggle("show", show);
+  $("dockNote").textContent = d.note || "";
+  $("dockOpenBrowser").style.display = show && closedNote ? "" : "none";
+  renderHideBtn();
+  syncLive();
+}
+$("dockBtn").addEventListener("click", async () => {
+  try { applyDock(dockSt?.docked ? await call("UndockPanel") : await call("DockPanel")); } catch (e) { toast(String(e), "bad", 7000); }
+});
+$("dockOpenBrowser").addEventListener("click", () => call("LaunchRBVBrowser", "").catch((e) => toast(String(e), "bad")));
+Events.On("dock", (ev) => applyDock(ev.data));
+
+// ── the link and its traffic, told by the emblem ──
+function linked() {
+  const t = overview?.tunnel?.state;
+  return (t === "up" || t === "covered") && !!overview?.browser?.running;
+}
+let flowAt = 0, flowBps = 0;
+function updateFlow() {
+  const h = $("home");
+  const on = Date.now() - flowAt < 900;
+  h.dataset.flow = on ? "on" : "off";
+  if (on) h.style.setProperty("--flow", Math.max(0.5, 1.9 - 0.22 * Math.log10(flowBps + 1)).toFixed(2) + "s");
+  const lk = linked();
+  h.dataset.link = lk ? "on" : "off";
+  const pill = $("linkPill");
+  pill.className = "linkpill" + (lk ? " on" : "") + (on ? " flow" : "");
+  const t = overview?.tunnel?.state;
+  pill.querySelector("span").textContent = on ? "Data flowing" : lk ? "Linked" : (t === "up" || t === "covered") ? "Browser closed" : t === "connecting" || t === "retrying" ? "Linking…" : "Not linked";
+}
+setInterval(updateFlow, 300);
+document.querySelectorAll("#health .hchip").forEach((c) => c.addEventListener("click", () => {
+  if (c.dataset.chip === "access") { goAdvanced("settings"); $("accessGroup").scrollIntoView({ block: "start" }); }
+  else goAdvanced("connection");
+}));
+
+function agentBusy() {
+  const mine = acts.filter((e) => e.who === "agent");
+  const last = mine.length ? mine[mine.length - 1] : null;
+  const recentAct = last && !PERM_KINDS.has(last.kind) && Date.now() - new Date(last.at).getTime() < 10000;
+  const flowing = Date.now() - lastTraffic.at < 3000 && lastTraffic.toBrowser > 0;
+  return !!(acc && acc.granted && (recentAct || flowing));
+}
+
+function homeState() {
+  const o = overview, t = o?.tunnel?.state || "stopped";
+  if (!acc) return ["connecting", "Starting…", ""];
+  if (t === "needs-fix") return ["problem", "Needs your attention", o.tunnel.detail || "The link to the server stopped."];
+  if (acc.pending) return ["asking", "The agent is asking to use your browser", "The agent wants to " + acc.pending.what + "."];
+  if (acc.mode === "off") return ["off", "Browser access is off", "The agent can't see or use your browser. You can let it in from Settings."];
+  if (t === "stopped" && o && !o.host) return ["off", "Set up your server", "Add your server's address (user@your-server) in Settings."];
+  if (t === "stopped") return ["off", "Not linked to the server", "The agent can't reach your browser until the link is on."];
+  if (t === "connecting" || t === "retrying") return ["connecting", "Connecting to the server…", o.tunnel.detail || ""];
+  const last = acc.last;
+  const lastTxt = last ? `Last: ${last.text.toLowerCase()}${last.detail ? " · " + last.detail : ""} (${rel(new Date(last.at))})` : "";
+  if (agentBusy()) return ["working", "The agent is working in your browser", last ? last.text + (last.detail ? " · " + last.detail : "") : "Working…"];
+  if (acc.granted) {
+    let until = "Always allowed: no prompts.";
+    if (acc.mode === "ask") until = acc.forever ? "Allowed until you stop it." : acc.until ? `Allowed until ${hhmm(new Date(acc.until))} (${Math.max(1, Math.round((new Date(acc.until) - Date.now()) / 60000))} min left).` : "";
+    return ["allowed", "The agent can use your browser", [until, lastTxt].filter(Boolean).join(" ")];
+  }
+  return ["ready", "Ready when the agent needs it", "The agent will ask before it uses your browser." + (lastTxt ? " " + lastTxt : "")];
+}
+
+function renderHome() {
+  const [st, title, sub] = homeState();
+  const h = $("home");
+  h.dataset.s = st;
+  updateFlow();
+  $("hTitle").textContent = title;
+  $("hSub").textContent = sub;
+  const a = [];
+  if (st === "asking") a.push(`<button class="pbtn" data-h="review">Review the request</button>`);
+  if (acc && acc.granted && acc.mode !== "off") a.push(`<button class="pbtn stop" data-h="stop"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>Stop the agent now</button>`);
+  if (st === "problem") a.push(`<button class="pbtn" data-h="details">See what's wrong</button>`);
+  if (overview?.tunnel?.state === "stopped" && overview.host === "") a.push(`<button class="pbtn" data-h="setup">Add your server</button>`);
+  else if (overview?.tunnel?.state === "stopped" && acc?.mode !== "off") a.push(`<button class="pbtn" data-h="connect">Link to the server</button>`);
+  if (st === "off" && acc?.mode === "off") a.push(`<button class="pbtn" data-h="access">Access settings</button>`);
+  const html = a.join("");
+  if ($("hActions").innerHTML !== html) $("hActions").innerHTML = html;
+  renderAccessSeg();
+
+  // health chips
+  const o = overview;
+  const chip = (name, cls, text, tip) => { const c = document.querySelector(`[data-chip="${name}"]`); c.className = "hchip " + cls; c.querySelector("span").textContent = text; c.title = tip || ""; };
+  if (acc) {
+    const am = { off: ["", "Access off"], ask: ["warn", "Asks first"], always: ["ok", "Always allowed"] }[acc.mode] || ["", acc.mode];
+    chip("access", am[0], am[1], "The agent's access to your browser. Change it in Settings.");
+  }
+  if (o) {
+    const b = o.browser, t = o.tunnel.state, d = o.server || {};
+    chip("browser", b.running ? "ok" : "", b.running ? `${(b.browser || "Browser").split("/")[0].replace("Edg", "Edge")} · ${b.tabs} tab${b.tabs === 1 ? "" : "s"}` : (conn?.startBrowserOnDemand ? "Browser opens when needed" : "Browser closed"), "The RBV Browser on this laptop");
+    const tmap = { up: ["ok", "Linked to the server"], covered: ["bad", "Bypassing RBV Control"], connecting: ["warn", "Linking…"], retrying: ["warn", "Reconnecting…"], stopped: ["", "Not linked"], "needs-fix": ["bad", "Link needs a fix"] };
+    const [tc, tt] = tmap[t] || ["", t];
+    chip("tunnel", tc, tt, t === "covered" ? "Another SSH session carries the link straight to the browser, so RBV Control cannot ask first. Remove the RemoteForward line from your SSH config." : "The SSH link to the server");
+    const dmap = { UP: ["ok", "Server can reach it"], NO_BROWSER: ["warn", "Server: no browser"], NO_TUNNEL: ["warn", "Server: no link"], UNREACHABLE: ["bad", "Server unreachable"], ERROR: ["bad", "Server check failed"] };
+    const [dc, dt] = dmap[d.state] || ["", "Server not checked yet"];
+    chip("server", dc, dt, "Checked from the server itself");
+  }
+  renderFeed();
+  renderGate();
+  $("live").classList.toggle("agent", agentBusy());
+}
+
+// Settings › the agent's access: the three-way choice (it changes at once, not with Save)
+function renderAccessSeg() {
+  document.querySelectorAll(".seg button").forEach((b) => { const on = acc && b.dataset.mode === acc.mode; b.classList.toggle("on", !!on); b.setAttribute("aria-checked", on ? "true" : "false"); });
+  $("segHint").textContent = acc?.mode === "ask" && acc.granted && !acc.forever && acc.until ? "allowed until " + hhmm(new Date(acc.until)) : acc?.granted && acc.mode === "ask" ? "allowed now" : "";
+}
+
+let actFilter = "all";
+try { actFilter = localStorage.getItem("rbv.actFilter") || "all"; } catch (e) {}
+function renderFeed() {
+  document.querySelectorAll(".acthead [data-af]").forEach((b) => b.classList.toggle("on", b.dataset.af === actFilter));
+  const list = acts.filter((e) => actFilter === "all" || e.who === "agent" || PERM_KINDS.has(e.kind)).slice(-80).reverse();
+  $("actFeed").innerHTML = list.length ? list.map((e) => {
+    const d = new Date(e.at);
+    return `<div class="act k-${esc(e.kind)}${PERM_KINDS.has(e.kind) ? " perm" : ""}${e.who === "you" ? " w-you" : ""}"><div class="ic">${icon(e.kind)}</div>` +
+      `<div class="tx"><b>${esc(e.text)}</b>${e.detail ? `<small title="${esc(e.detail)}">${esc(e.detail)}</small>` : ""}</div>` +
+      `<time title="${hhmmss(d)}">${rel(d)}</time></div>`;
+  }).join("") : `<div class="actempty"><b>Nothing yet</b>When the agent uses your browser, every step shows up here.</div>`;
+}
+
+let gateTimer = null;
+function renderGate() {
+  const p = acc?.pending;
+  const show = !!p && gateDismissed !== p.id;
+  $("gate").classList.toggle("on", show);
+  clearInterval(gateTimer);
+  if (!show) return;
+  $("gTitle").textContent = p.direct ? "A program on the server wants your browser" : "The agent wants to use your browser";
+  $("gWhat").innerHTML = `${p.direct ? "It wants" : "The agent wants"} to <b>${esc(p.what)}</b>.`;
+  $("gDetail").textContent = p.detail || "";
+  $("gDetail").style.display = p.detail ? "" : "none";
+  $("gNote").textContent = p.direct
+    ? "This did not come through rbv, so RBV Control cannot say exactly what it will do. Allow it only if you expect it."
+    : "Once allowed, the agent can look at and use your RBV Browser tabs. Every step appears in Activity, and you can stop it at any time.";
+  const mins = conn?.grantMins || 60;
+  $("gWhile").textContent = "Allow for " + (mins % 60 === 0 ? (mins / 60) + (mins === 60 ? " hour" : " hours") : mins + " minutes");
+  const tick = () => {
+    const left = Math.max(0, 120 - (Date.now() - new Date(p.at).getTime()) / 1000);
+    $("gTimer").style.width = (left / 120 * 100) + "%";
+  };
+  tick();
+  gateTimer = setInterval(tick, 1000);
+  setTimeout(() => $("gWhile").focus(), 30);
+}
+async function answer(how) {
+  const p = acc?.pending;
+  if (!p) return;
+  gateDismissed = p.id;
+  $("gate").classList.remove("on");
+  try { acc = await call("AnswerAccess", p.id, how); } catch (e) { toast(String(e), "bad"); }
+  renderHome();
+}
+$("gWhile").addEventListener("click", () => answer("while"));
+$("gForever").addEventListener("click", () => answer("forever"));
+$("gDeny").addEventListener("click", () => answer("deny"));
+
+document.querySelectorAll(".seg button").forEach((b) => b.addEventListener("click", async () => {
+  if (acc?.mode === b.dataset.mode) return;
+  try {
+    acc = await call("SetAccessMode", b.dataset.mode);
+    const fresh = await call("GetConnSettings");
+    conn = { ...(conn || {}), access: fresh.access };
+    renderHome();
+    toast({ off: "Browser access is off.", ask: "The agent will ask first.", always: "The agent may use the browser without asking." }[b.dataset.mode], "ok");
+  }
+  catch (e) { toast(String(e), "bad", 7000); }
+}));
+$("hActions").addEventListener("click", async (ev) => {
+  const h = ev.target.closest("[data-h]")?.dataset.h;
+  if (h === "stop") { try { acc = await call("StopAgent"); toast("The agent stopped. It will have to ask again.", "ok"); } catch (e) { toast(String(e), "bad"); } renderHome(); }
+  if (h === "review") { gateDismissed = ""; renderGate(); }
+  if (h === "details") goAdvanced("connection");
+  if (h === "setup") { goAdvanced("settings"); $("sHost").scrollIntoView({ block: "center" }); $("sHost").focus(); }
+  if (h === "connect") { try { await call("Connect"); } catch (e) { toast(String(e), "bad", 7000); } }
+  if (h === "access") { goAdvanced("settings"); $("accessGroup").scrollIntoView({ block: "start" }); }
+});
+document.querySelectorAll(".acthead [data-af]").forEach((b) => b.addEventListener("click", () => {
+  actFilter = b.dataset.af; try { localStorage.setItem("rbv.actFilter", actFilter); } catch (e) {} renderFeed();
+}));
+$("actJourney").addEventListener("click", () => goAdvanced("journey"));
+$("actClear").addEventListener("click", async () => { try { await call("ClearActivity"); acts = []; renderHome(); } catch (e) {} });
+
+Events.On("access", (ev) => { acc = ev.data; renderHome(); });
+Events.On("agent-activity", (ev) => { acts.push(ev.data); if (acts.length > 300) acts.splice(0, acts.length - 300); renderHome(); });
+Events.On("traffic", (ev) => {
+  const t = ev.data || {};
+  if (t.toBrowser > 0) lastTraffic = { toBrowser: t.toBrowser, at: Date.now() };
+  if ((t.toBrowser || 0) + (t.toServer || 0) > 0) { flowAt = Date.now(); flowBps = (t.toBrowser || 0) + (t.toServer || 0); }
+  updateFlow();
+  if (page === "home") renderHome();
+});
+Events.On("overview", () => { if (page === "home") renderHome(); });
+setInterval(() => { if (page === "home") renderHome(); }, 2000);
+
+// ── the live view ──
+// The RBV Browser's own screencast: the browser sends a picture only when the page changes, at most the chosen rate.
+// It shows while the browser is hidden (or always, if Settings says so). Pictures are never saved: each replaces the last.
+let liveTabId = "";             // "" = follow the tab in use
+let liveState = null;           // LiveState from the app
+let liveFrame = null;           // the latest LiveFrame
+let liveStreaming = false;
+let liveTabsKey = "";
+const lbOpen = () => $("lightbox").classList.contains("on");
+function liveWidth() {
+  const w = lbOpen() ? window.innerWidth : $("liveShot").clientWidth || 360;
+  return Math.min(1600, Math.max(320, Math.round(w * (window.devicePixelRatio || 1))));
+}
+let liveDismissed = false;       // closed with its X; comes back when the browser is next hidden, or on Show live view
+function liveWanted() { return !liveDismissed && !!(dockSt?.browserHidden || conn?.liveAlways); }
+function syncLive() {
+  const want = liveWanted();
+  $("home").classList.toggle("livedismissed", liveDismissed && !!dockSt?.browserHidden);
+  $("home").classList.toggle("withlive", want);
+  const run = want && page === "home" && !document.hidden;
+  if (run) { liveStreaming = true; call("StartLive", liveTabId, liveWidth()).catch(() => {}); }
+  else if (liveStreaming) { liveStreaming = false; call("StopLive").catch(() => {}); }
+  if (!want) closeLightbox();
+  renderLive();
+}
+const tabLabel = (t) => (t.title || t.url || "Untitled").slice(0, 80);
+function renderLive() {
+  const L = liveState || {}, box = $("live"), F = liveFrame;
+  const tabs = L.tabs || [];
+  if (liveTabId && L.running && !tabs.some((t) => t.id === liveTabId)) { liveTabId = ""; syncLive(); return; } // that tab closed
+  const key = tabs.map((t) => t.id + "\u0001" + t.title).join("\u0002");
+  if (key !== liveTabsKey) {
+    liveTabsKey = key;
+    $("liveTab").innerHTML = `<option value="">Current tab</option>` + tabs.map((t) => `<option value="${esc(t.id)}">${esc(tabLabel(t))}</option>`).join("");
+  }
+  $("liveTab").value = liveTabId;
+  $("liveTab").style.display = tabs.length > 1 || liveTabId ? "" : "none";
+  const fps = Number(conn?.liveFps ?? 2);
+  $("liveRate").value = String(fps);
+  const showing = F && L.running && L.tab && F.tabId === L.tab.id;
+  if (showing && $("liveImg").src !== F.image) $("liveImg").src = F.image;
+  if (showing && lbOpen()) $("lbImg").src = F.image;
+  box.classList.toggle("has", !!showing);
+  box.classList.toggle("paused", fps === 0);
+  const closed = liveState && !L.running;
+  $("livePhT").textContent = !liveState ? "Looking for the RBV Browser…" : closed ? "The RBV Browser is closed" : !L.tab ? "No pages are open" : "Waiting for the first picture…";
+  $("livePhS").textContent = closed ? [conn?.startBrowserOnDemand ? "It opens by itself when the agent is allowed in." : "", dockSt?.docked ? "This panel docks beside it when it opens." : ""].filter(Boolean).join(" ") : "";
+  $("liveOpen").style.display = closed ? "" : "none";
+  $("liveExpand").disabled = !showing;
+  $("liveTitle").textContent = L.tab ? tabLabel(L.tab) : "";
+  $("liveTitle").title = L.tab ? L.tab.url : "";
+  $("liveAge").textContent = showing ? (fps === 0 ? "paused · " : "") + hhmmss(new Date(F.at)) : "";
+  $("liveHead").lastChild.textContent = dockSt?.browserHidden && !document.body.classList.contains("narrow") ? "Live view · browser hidden" : "Live view";
+  $("lbTitle").textContent = L.tab ? tabLabel(L.tab) + " · " + (L.tab.url || "") : "";
+}
+Events.On("live-state", (ev) => { liveState = ev.data; renderLive(); });
+Events.On("live-frame", (ev) => { liveFrame = ev.data; renderLive(); });
+$("liveImg").addEventListener("load", () => {
+  const i = $("liveImg"), r = i.naturalWidth / i.naturalHeight;
+  if (r > 0) $("liveShot").style.aspectRatio = String(Math.min(2.2, Math.max(1.15, r)));
+});
+$("liveTab").addEventListener("change", () => { liveTabId = $("liveTab").value; liveFrame = null; syncLive(); });
+$("liveRate").addEventListener("change", async () => {
+  const fps = Number($("liveRate").value);
+  try { await call("SetLiveRate", fps); conn = { ...(conn || {}), liveFps: fps }; if ($("sLiveFps")) $("sLiveFps").value = String(fps); }
+  catch (e) { toast(String(e), "bad"); }
+  renderLive();
+});
+function openLightbox() {
+  if (!liveFrame) return;
+  $("lbImg").src = liveFrame.image;
+  $("lightbox").classList.add("on");
+  renderLive();
+  syncLive(); // a sharper stream for the bigger view
+}
+function closeLightbox() { if (lbOpen()) { $("lightbox").classList.remove("on"); syncLive(); } }
+$("liveExpand").addEventListener("click", openLightbox);
+$("liveClose").addEventListener("click", async () => {
+  if (conn?.liveAlways) { // it was on for good: switch that off (Settings › Live view turns it back on)
+    try { await call("SetLiveAlways", false); conn = { ...conn, liveAlways: false }; if ($("sLiveAlways")) $("sLiveAlways").checked = false; } catch (e) {}
+  }
+  liveDismissed = !!dockSt?.browserHidden;
+  syncLive();
+});
+$("liveReopen").addEventListener("click", () => { liveDismissed = false; syncLive(); });
+$("liveShot").addEventListener("click", (ev) => { if (!ev.target.closest("button")) openLightbox(); });
+$("lbClose").addEventListener("click", closeLightbox);
+$("lightbox").addEventListener("click", (ev) => { if (ev.target.id === "lightbox" || ev.target.classList.contains("lbimg")) closeLightbox(); });
+$("liveOpen").addEventListener("click", async () => {
+  $("liveOpen").disabled = true;
+  try { await call("LaunchRBVBrowser", ""); } catch (e) { toast(String(e), "bad", 7000); }
+  finally { $("liveOpen").disabled = false; }
+});
+function suggestedName(tab) {
+  let host = "page";
+  try { host = new URL(tab?.url || "http://page").hostname.replace(/[^a-z0-9.-]/gi, "_") || "page"; } catch (e) {}
+  const stamp = new Date().toISOString().replace(/[:T]/g, "-").slice(0, 19);
+  return `rbv-${host}-${stamp}.png`;
+}
+async function livePNG() {
+  const t = liveState?.tab;
+  if (!t) throw new Error("There is no tab to picture.");
+  return await call("Screenshot", t.wsUrl, false); // full quality, not the small live picture
+}
+async function saveLive() {
+  try { const p = await call("SaveScreenshot", await livePNG(), suggestedName(liveState.tab)); if (p) toast("Saved " + p, "ok", 6000); }
+  catch (e) { toast(String(e), "bad", 7000); }
+}
+async function copyLive() {
+  try {
+    const blob = await (await fetch(await livePNG())).blob();
+    await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+    toast("Picture copied to the clipboard.", "ok");
+  } catch (e) { toast("Could not copy: " + e, "bad"); }
+}
+$("lbSave").addEventListener("click", saveLive);
+$("lbCopy").addEventListener("click", copyLive);
+document.addEventListener("visibilitychange", syncLive);
+let resizeT = null;
+window.addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTimeout(syncLive, 400); });
+
+// ── hide the browser: it keeps running off screen and the live view stands in for it ──
+function renderHideBtn() {
+  const d = dockSt || {}, b = $("hideBtn");
+  const running = !!overview?.browser?.running;
+  b.style.display = d.supported ? "" : "none";
+  b.disabled = !running && !d.browserHidden;
+  b.classList.toggle("on", !!d.browserHidden);
+  b.querySelector("span").textContent = d.browserHidden ? "Show browser" : "Hide browser";
+  b.title = d.browserHidden ? "Put the RBV Browser back on screen (clicking it in the taskbar does the same)"
+    : running ? "Hide the RBV Browser: it keeps running, and the agent can still use it; Home shows it live" : "The RBV Browser is not open";
+}
+$("hideBtn").addEventListener("click", async () => {
+  try { applyDock(dockSt?.browserHidden ? await call("ShowBrowser") : await call("HideBrowser")); if (dockSt?.browserHidden) { liveDismissed = false; syncLive(); goHome(); } }
+  catch (e) { toast(String(e), "bad", 7000); }
+});
+
+// ── updates from the server ──
+let upd = null;
+function renderUpdate() {
+  const u = upd || {};
+  const busy = { checking: "Checking for updates…", fetching: `Fetching the new version from ${u.source || "the server"}…`, restarting: "Restarting into the new version…" }[u.busy];
+  $("updText").textContent = busy || (u.error ? "Could not check: " + u.error
+    : u.newer ? `RBV Control ${u.available} is ready, from ${u.source || "the server"} (this is ${u.current}).`
+    : u.available ? `Up to date: ${u.current} (${u.source || "the server"} has ${u.available}).` : `This is ${u.current || "…"}. Not checked yet.`);
+  $("updGo").style.display = u.newer ? "" : "none";
+  $("updGo").disabled = $("updCheck").disabled = !!u.busy;
+  $("updNote").title = u.dir ? "Installed in " + u.dir + (u.installed ? "" : " (this copy runs from elsewhere)") : "";
+  $("updBanner").classList.toggle("show", !!(u.newer || u.busy === "fetching" || u.busy === "restarting"));
+  $("updBannerText").textContent = busy && u.busy !== "checking" ? busy : `RBV Control ${u.available} is ready`;
+  $("updBannerGo").style.display = u.newer && !u.busy ? "" : "none";
+}
+async function doUpdate() {
+  $("updGo").disabled = $("updBannerGo").disabled = true;
+  try { await call("InstallUpdate"); } catch (e) { toast(String(e), "bad", 9000); }
+  finally { $("updGo").disabled = $("updBannerGo").disabled = false; }
+}
+Events.On("update", (ev) => { upd = ev.data; renderUpdate(); });
+$("updCheck").addEventListener("click", async () => { try { upd = await call("CheckUpdate"); renderUpdate(); } catch (e) { toast(String(e), "bad"); } });
+$("updGo").addEventListener("click", doUpdate);
+$("updBannerGo").addEventListener("click", doUpdate);
+
+// ══ JOURNEY ══════════════════════════════════════════════════════════════════════════════════════════════════════════
+// Everything that happened in the RBV Browser, whoever did it. Home shows only the highlights.
+let journey = [];               // oldest first, newest version of each line
+let jState = null;
+const jIdx = new Map();
+const jf = { who: "", kind: "" };
+const J_ICON = { "tab-open": "tabopen", "tab-close": "tabclose", site: "site", page: "page", signin: "signin", download: "download", "download-done": "download", "download-cancel": "download" };
+function jKindOf(k) { return k.startsWith("tab") ? "tab" : k.startsWith("download") ? "download" : k === "signin" ? "signin" : "page"; }
+function jUpsert(e) {
+  if (jIdx.has(e.id)) journey[jIdx.get(e.id)] = e;
+  else { jIdx.set(e.id, journey.length); journey.push(e); }
+}
+async function loadJourney() {
+  try {
+    journey = []; jIdx.clear();
+    for (const e of (await call("GetJourney")) || []) jUpsert(e);
+    jState = await call("GetJourneyState");
+  } catch (e) {}
+  renderJourney();
+}
+function dayLabel(d) {
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const day = new Date(d); day.setHours(0, 0, 0, 0);
+  const diff = Math.round((today - day) / 86400000);
+  if (diff === 0) return "Today";
+  if (diff === 1) return "Yesterday";
+  return d.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
+}
+function renderJourney() {
+  if (page !== "journey") return;
+  document.querySelectorAll("#jWho button").forEach((b) => b.classList.toggle("on", b.dataset.v === jf.who));
+  document.querySelectorAll("#jKind button").forEach((b) => b.classList.toggle("on", b.dataset.v === jf.kind));
+  const q = $("jFilter").value.trim().toLowerCase();
+  const rows = journey.filter((e) => (!jf.who || e.who === jf.who) && (!jf.kind || jKindOf(e.kind) === jf.kind) &&
+    (!q || [e.text, e.site, e.title, e.url].some((x) => (x || "").toLowerCase().includes(q)))).slice(-1500).reverse();
+  let html = "", lastDay = "";
+  for (const e of rows) {
+    const d = new Date(e.at), dl = dayLabel(d);
+    if (dl !== lastDay) { html += `<div class="jday">${esc(dl)}</div>`; lastDay = dl; }
+    const who = e.who === "you" ? "You" : "Agent";
+    html += `<div class="jrow k-${esc(e.kind)}${e.highlight ? " hl" : ""}"><span class="t">${hhmmss(d)}</span><span class="who ${esc(e.who)}">${who}</span>` +
+      `<span class="ic"><svg viewBox="0 0 24 24">${ACT_ICON[J_ICON[e.kind]] || ACT_ICON.other}</svg></span>` +
+      `<div class="tx"><b>${esc(who + " " + e.text)}</b>${e.title && !e.kind.startsWith("download") ? ` <span class="ti">· ${esc(e.title)}</span>` : ""}${e.url ? `<span class="u" title="${esc(e.url)}">${esc(e.url)}</span>` : ""}</div>` +
+      `<span class="tab">${e.tab ? "tab " + e.tab : ""}</span></div>`;
+  }
+  const st = jState;
+  if (!html) html = st && !st.on
+    ? `<div class="jempty"><b>Recording is off</b>Turn it on in Settings › Browser journey to see what happens in the RBV Browser.</div>`
+    : `<div class="jempty"><b>Nothing yet</b>Tabs, sites, sign-ins and downloads in the RBV Browser appear here, whether you or the agent did them.</div>`;
+  $("jList").innerHTML = html;
+  $("jExport").disabled = $("jClear").disabled = !journey.length; // nothing to export or clear
+  const keep = !st ? "" : st.days > 0 ? `kept ${st.days} day${st.days === 1 ? "" : "s"}` : "kept only while the app runs";
+  $("jMeta").textContent = st ? [st.on ? (st.watching ? "● Recording the RBV Browser" : "Waiting for the RBV Browser") : "Recording is off",
+    `${journey.length} entr${journey.length === 1 ? "y" : "ies"}`, keep, "“Agent” means the server was driving the browser at that moment"].join("  ·  ") : "";
+}
+document.querySelectorAll("#jWho button").forEach((b) => b.addEventListener("click", () => { jf.who = b.dataset.v; renderJourney(); }));
+document.querySelectorAll("#jKind button").forEach((b) => b.addEventListener("click", () => { jf.kind = b.dataset.v; renderJourney(); }));
+$("jFilter").addEventListener("input", renderJourney);
+$("jExport").addEventListener("click", async () => { try { const p = await call("ExportJourney"); if (p) toast("Saved " + p, "ok", 6000); } catch (e) { toast(String(e), "bad"); } });
+$("jClear").addEventListener("click", async () => {
+  if (!(await ask("Clear the journey?", "Every line goes, including the saved copy on this laptop. This cannot be undone.", "Clear"))) return;
+  try { await call("ClearJourney"); } catch (e) {}
+  loadJourney();
+});
+Events.On("journey", (ev) => { jUpsert(ev.data); if (page === "journey") { clearTimeout(window.__jt); window.__jt = setTimeout(async () => { try { jState = await call("GetJourneyState"); } catch (e) {} renderJourney(); }, 150); } });
+
+// keyboard: the menu bar is gone, so its shortcuts live here
+document.addEventListener("keydown", (ev) => {
+  if (lbOpen() && ev.key === "Escape") { ev.preventDefault(); closeLightbox(); return; }
+  if ($("gate").classList.contains("on")) {
+    if (ev.key === "Escape") { ev.preventDefault(); answer("deny"); }
+    return;
+  }
+  const pages = ["connection", "browsers", "journey", "server", "logs", "settings"];
+  if (ev.ctrlKey && /^[1-6]$/.test(ev.key)) { ev.preventDefault(); goAdvanced(pages[Number(ev.key) - 1]); }
+  else if (ev.ctrlKey && ev.key === ",") { ev.preventDefault(); goAdvanced("settings"); }
+  else if (ev.ctrlKey && (ev.key === "k" || ev.key === "K")) { ev.preventDefault(); call("Connect").catch((e) => toast(String(e), "bad")); }
+  else if (ev.key === "Escape" && page !== "home" && !document.querySelector("dialog[open]")) goHome();
+});
+
+// ── start-up ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+async function start() {
+  try { settings = await call("GetSettings"); applyTheme(settings.theme); } catch (e) { settings = null; }
+  try { conn = await call("GetConnSettings"); $("lgVerbose").checked = !!conn.verbose; } catch (e) { conn = null; }
+  setTabButtons();
+  try { for (const e of (await call("GetLog", 0)) || []) addLog(e); } catch (e) {}
+  updateScriptNote();
+  renderActivity();
+  try { renderTraffic(await call("GetTraffic")); } catch (e) {}
+  try { acc = await call("GetAccess"); acts = (await call("GetActivity")) || []; } catch (e) {}
+  try { $("homeVer").textContent = await call("AppVersion"); } catch (e) {}
+  try { applyDock(await call("GetDock")); } catch (e) { applyDock({}); }
+  try { upd = await call("GetUpdate"); } catch (e) {}
+  renderUpdate();
+  await refreshOverview();
+  goHome();
+  await loadEndpoints(true);
+  // The tunnel pushes its changes; the browser and the countdowns are re-read every few seconds.
+  setInterval(() => { if (page === "connection" || page === "home") refreshOverview(); }, 3000);
+  setInterval(() => { if (page === "browsers") loadEndpoints(true); }, 4000);
+}
+start();
+</script>
+</body>
+</html>
