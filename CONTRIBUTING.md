@@ -3,7 +3,7 @@
 Thank you for helping. This is a small project, and small, well-tested changes are welcome most. You do not need
 to ask before fixing a bug or improving the docs; for something larger, or anything that touches
 [the contract](#the-contract), open an idea issue or a thread in
-[Discussions](https://github.com/neil-bh/remote-browser-view/discussions) first, so nobody builds something
+[Discussions](https://github.com/neil-bh/remote-browser-core/discussions) first, so nobody builds something
 that cannot be merged. Please read the [Code of Conduct](CODE_OF_CONDUCT.md). Questions go to
 [SUPPORT.md](SUPPORT.md).
 
@@ -14,8 +14,8 @@ that cannot be merged. Please read the [Code of Conduct](CODE_OF_CONDUCT.md). Qu
 | **A macOS or Linux client** | The app is Windows only. The relay, the gate and the journey are in platform-neutral Go packages (`client/internal/`); the window and tray code is what needs a second home. |
 | **More automation verbs** | Typing, key presses, waiting for an element, scrolling: small additions to `server/lib/cdp.js`, each with a test. |
 | **Docs** | Clearer setup steps, a guide for your agent of choice, a fix for anything that confused you. |
-| **Testing on other setups** | Other Linux distributions, containers, Chrome as well as Edge. A [setup report](https://github.com/neil-bh/remote-browser-view/issues/new/choose) that says "it works" is useful too. |
-| **Plugins** | Write an `rbv-<name>` for something you do often and show it in [Discussions](https://github.com/neil-bh/remote-browser-view/discussions). |
+| **Testing on other setups** | Other Linux distributions, containers, Chrome as well as Edge. A [setup report](https://github.com/neil-bh/remote-browser-core/issues/new/choose) that says "it works" is useful too. |
+| **Plugins** | Write an `rbv-<name>` for something you do often and show it in [Discussions](https://github.com/neil-bh/remote-browser-core/discussions). |
 
 ## Before a pull request
 
