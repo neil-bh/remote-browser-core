@@ -61,7 +61,7 @@ and does not run it.
 ## Reporting a vulnerability
 
 Please report privately, through a
-[GitHub security advisory](https://github.com/neil-bh/remote-browser-view/security/advisories/new) on this
+[GitHub security advisory](https://github.com/neil-bh/remote-browser-core/security/advisories/new) on this
 repository (Security tab, "Report a vulnerability"). Do not open a public issue for it. Say which half is
 affected (the `rbv` command or the RBV Control app), the version (`rbv version`) and how to reproduce it.
 

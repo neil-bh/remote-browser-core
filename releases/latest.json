@@ -1,7 +1,7 @@
 {
   "app": "rbv-control",
   "version": "0.1.0",
-  "url": "https://github.com/neil-bh/remote-browser-view/releases/download/v0.1.0/RBVControl-0.1.0.exe",
+  "url": "https://github.com/neil-bh/remote-browser-core/releases/download/v0.1.0/RBVControl-0.1.0.exe",
   "sha256": "07c7dfbf7395a24f6283d40db98f380f23bc8d9049f46682f03685a3a41e810f",
   "size": 13432320,
   "notes_title": "First public version"

@@ -78,7 +78,7 @@ Requirements: Linux, bash, Node.js 20 or newer with npm, `curl` and `ss`. Passwo
 optional; it lets `rbv tunnel status` name the process holding the port.
 
 ```bash
-git clone https://github.com/neil-bh/remote-browser-view.git rbv
+git clone https://github.com/neil-bh/remote-browser-core.git rbv
 cd rbv
 bash server/install.sh
 rbv doctor
@@ -99,7 +99,7 @@ sections add your own browser.
 ## Install the app
 
 The app, **RBV Control**, is **Windows only** today. Download `RBVControl-<version>.exe` from the
-[Releases page](https://github.com/neil-bh/remote-browser-view/releases) and run it. If no release is listed
+[Releases page](https://github.com/neil-bh/remote-browser-core/releases) and run it. If no release is listed
 there yet, [build it from source](docs/building.md).
 
 Builds are **unsigned**: SmartScreen may say "Windows protected your PC" (*More info*, then *Run anyway*), and
