@@ -22,7 +22,7 @@ What matters here is where the core reads something from outside itself:
 | plugins (your own `rbv` commands) | executables named `rbv-<name>` in `~/.config/rbv/plugins` (or `RBV_PLUGIN_DIR`), then on `PATH` ([plugins](plugins.md)) | only the built-in commands |
 | where `rbv` is put | `RBV_BIN_DIR` when `server/install.sh` runs | `~/.local/bin` |
 | the app build your server hands to the app | the folder named by the config key `RBV_CLIENT_RELEASE` | `client/build/release` inside the core |
-| the app's brand (publisher, the agent's name, update address, app identity) | `client/build/brand.json` and the pictures beside it, read when the app is **built** ([building](building.md)) | the neutral RBV Control brand |
+| the app's brand (publisher, the agent's name, update address, app identity) | `client/build/brand.json` and the emblem pictures in the app's source folders, read when the app is **built** ([building](building.md)) | the neutral RBV Control brand |
 
 These are the core's **extension points**. The first two are part of
 [the contract](../CONTRIBUTING.md#the-contract), and the [CHANGELOG](../CHANGELOG.md) says when one changes.
@@ -84,7 +84,7 @@ yours:
 | `overlay/config` | Three settings: the server address shown in setup instructions, how messages name the owner, and the agent's name on the tab marker. |
 | `overlay/plugins/rbv-ha` | A plugin: `rbv ha` takes a screenshot of a home-automation dashboard, signed in with a token that is read from a file on the server and is not in the repository. |
 | `overlay/plugins/rbv-design` | A plugin: `rbv design` keeps a second, signed-in browser on the server itself, for web tools that need an account. |
-| `overlay/plugins/lib/` | Code the two plugins share. |
+| `overlay/plugins/lib/` | The plugins' Node.js code: one helper for each, which its `rbv-<name>` script starts. |
 | `overlay/brand.json`, `overlay/brand/` | The brand of the maintainer's own build of the app: publisher, the agent's name, the app's identity, where it looks for updates, and the emblem pictures. |
 | `overlay/CHANGELOG.json`, `VERSION` | That build's own version and "what is new" list, separate from the core's. |
 | `overlay/build-app.sh` | Builds that app from a temporary copy of the pinned core's `client/`, as in step 3 above, and puts the result where `rbv client` serves it. |
@@ -230,12 +230,11 @@ that plugins receive), and the personal use of it stays in the overlay (your plu
 **A general improvement goes to the core by fork, branch and pull request**, as
 [CONTRIBUTING.md](../CONTRIBUTING.md) describes:
 
-1. Fork the core on GitHub and add your fork to the checkout beside your overlay:
+1. Fork the core on GitHub and, from your overlay's folder, add your fork to the checkout beside it:
 
    ```bash
-   cd ../remote-browser-core
-   git remote add fork https://github.com/<you>/remote-browser-core.git
-   git switch -c my-fix
+   git -C ../remote-browser-core remote add fork https://github.com/<you>/remote-browser-core.git
+   git -C ../remote-browser-core switch -c my-fix
    ```
 2. Point your overlay at that work, so you can try the change with your real plugins and settings. While you
    are editing, empty the pin so the overlay uses the checkout's working tree:
