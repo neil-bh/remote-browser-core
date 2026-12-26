@@ -11,6 +11,7 @@
 
 [How it works](#how-it-works) &nbsp;|&nbsp;
 [The permission gate](#what-the-permission-gate-guarantees) &nbsp;|&nbsp;
+[Make it yours](#make-it-yours) &nbsp;|&nbsp;
 [Commands](docs/commands.md) &nbsp;|&nbsp;
 [Contribute](#contributing-and-community) &nbsp;|&nbsp;
 [Sponsor](https://github.com/sponsors/neil-bh)
@@ -145,12 +146,22 @@ on the server that can reach the port can use the browser; the marker is a court
 control; and without the app (a plain `ssh -R`) there is no gate at all. The full list is under "Limits to know
 about" in [SECURITY.md](SECURITY.md).
 
+## Make it yours
+
+This repository is the **core**: the whole product, with nothing in it that belongs to one person or one machine.
+Your settings, your own `rbv` commands (plugins) and your brand on a build of the app can live in a small private
+repository on top of it, an **overlay**, which pins a core version and installs both together. You never need to
+fork the core just to customise it, and you can still send improvements back: the overlay stays yours and private.
+[docs/OVERLAY.md](docs/OVERLAY.md) explains how that works, shows what the maintainer's own overlay contains, gives
+the steps to start yours, and says how to contribute to the core while you keep one.
+
 ## Reference
 
 - [Commands and exit codes](docs/commands.md): every `rbv` command. Exit **6** means access was refused: an agent
   should stop and ask you, not retry.
 - [Configuration](docs/configuration.md): the config file and environment variables.
 - [Plugins](docs/plugins.md): add your own `rbv` commands.
+- [Overlays](docs/OVERLAY.md): keep your settings, plugins and brand in a private repository on top of this one.
 - [Building the app](docs/building.md): from source, and shipping your own build.
 - [Telling your agent about it](docs/agent-instructions.md): a block to paste into its instructions file.
 

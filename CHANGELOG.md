@@ -12,6 +12,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow `VERSIO
 - README: screenshots of the app; the command, configuration, plugin, build and agent-instruction reference moved
   into `docs/`.
 - CI runs the gate on Node 22 and 24.
+- `docs/OVERLAY.md`: how to keep your settings, plugins and brand in a private overlay on this core, and how to
+  contribute to the core while you keep one. The README has a "Make it yours" section that links it.
 
 ### The app (RBV Control)
 - The app icon is now the orange browser window with an eye, the same mark as the README banner. Sizes from 16
