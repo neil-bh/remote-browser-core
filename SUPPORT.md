@@ -2,8 +2,8 @@
 
 - **A question or an idea:** start a thread in this repository's
   [Discussions](https://github.com/neil-bh/remote-browser-core/discussions).
-- **Installing or using it:** the [README](README.md) has the quick start and
-  [docs/commands.md](docs/commands.md) the commands;
+- **Installing or using it:** the [README](README.md) has the quick start,
+  [docs/install.md](docs/install.md) the full install and [docs/commands.md](docs/commands.md) the commands;
   [docs/laptop-setup.md](docs/laptop-setup.md) has the laptop steps (also printed by `rbv setup`).
 - **Something does not work:** run `rbv doctor` first, and `rbv tunnel status` for the live link: it names the
   half that is down. Then open a [bug report](https://github.com/neil-bh/remote-browser-core/issues/new/choose).

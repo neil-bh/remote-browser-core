@@ -13,7 +13,7 @@ against a core version you chose.
 
 There are two halves. The **server** half is the `rbv` command: it renders and reads pages on the server, and
 reaches a browser on your laptop through a tunnel. The **client** half is RBV Control, the tray app on the laptop
-that runs that browser and is the permission gate. The [README](../README.md#how-it-works) has the full picture.
+that runs that browser and is the permission gate. The [How it works](how-it-works.md) page has the full picture.
 What matters here is where the core reads something from outside itself:
 
 | The core reads | From | When absent |
