@@ -14,6 +14,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow `VERSIO
 - README: shorter front page with one screenshot of real `rbv` output. The rest moved to `docs/how-it-works.md`,
   `docs/install.md` and `docs/roadmap.md`. App screenshots are now dark-theme PNGs in `docs/images/screenshots/`.
 - CI runs the gate on Node 22 and 24.
+- Docs: the Home, Journey and Connection pictures are now captures of the real app on Windows, with names changed.
 - `docs/OVERLAY.md`: how to keep your settings, plugins and brand in a private overlay on this core, and how to
   contribute to the core while you keep one. The README has a "Make it yours" section that links it.
 
