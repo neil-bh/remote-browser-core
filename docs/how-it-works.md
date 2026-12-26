@@ -44,17 +44,19 @@ RBV Control, the tray app on the laptop, in its dark theme.
 
 <img src="images/screenshots/app-prompt.png" alt="The permission prompt: the agent wants to take a screenshot of your browser, with the buttons Allow for 1 hour, Allow until I stop it and Not now" width="100%">
 
-Ask first: nothing happens until you answer.
+Ask first: nothing happens until you answer. (Sample data, rendered from the app's interface outside Windows.)
 
-<img src="images/screenshots/app-home.png" alt="RBV Control's Home page: ready when the agent needs it, a list of what the agent did, and status chips showing it asks first and is linked to the server" width="100%">
+<img src="images/screenshots/app-home.png" alt="RBV Control on Windows, docked as a narrow panel beside the RBV Browser: the Home page says it is ready when the agent needs it, lists the last sites and tabs, and shows chips for Asks first, the browser, the link to the server and whether the server can reach it; the browser beside it shows a public sign-up page" width="100%">
 
-Home: the link's state and what the agent did.
+Home, docked beside the RBV Browser: the link's state and what happened in the browser.
 
-<img src="images/screenshots/app-journey.png" alt="The Journey page: a timed log of sites, tabs and downloads, each marked You or Agent" width="100%">
+<img src="images/screenshots/app-journey.png" alt="The Journey page on Windows: filters for who and what, a search box, and a timed log of sites, pages and tabs with their addresses, each marked You or the agent's name" width="640">
 
 Journey: who did what in the RBV Browser.
 
-Sample data, rendered from the app's interface outside Windows.
+Home and Journey are the real app on Windows, with names changed and some Journey rows cut out. The build shown
+sets [`agentName`](../client/README.md) to "Claude", so the app says Claude where a plain build says "the agent".
+The page in the browser is a public sign-up form, opened only to have something to show.
 
 ## What the permission gate guarantees
 

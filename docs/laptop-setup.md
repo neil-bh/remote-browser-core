@@ -39,9 +39,11 @@ server and a browser with its debugging port open. RBV Control does both and ask
 Then ask your agent to look at your browser. On the server, `rbv tunnel status` shows the link and the access
 mode. In the app, the Connection page shows each part of the link:
 
-<img src="images/screenshots/app-connection.png" alt="RBV Control's Connection page: the agent can see your browser, with your browser running, the secure tunnel up and the agent's server able to see it" width="100%">
+<img src="images/screenshots/app-connection.png" alt="RBV Control's Connection page on Windows: the agent can see your browser, with your browser running, the secure tunnel up and the agent's server able to see it, then the browser's version, port and profile folder, and the SSH tunnel's start time and process id" width="640">
 
-Both pictures show sample data, rendered from the app's interface outside Windows.
+The Connection picture is the real app on Windows, with the server address and the user folder changed (the build
+shown names the agent "Claude"). The Settings picture shows sample data, rendered from the app's interface outside
+Windows.
 
 ## Without the app
 The link needs two things: a tunnel (step 1) and a browser in debugging mode (step 2). Set up this way there is
