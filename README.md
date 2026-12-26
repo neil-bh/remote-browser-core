@@ -22,10 +22,10 @@ Remote Browser View (RBV) is one command, `rbv`, for a coding agent that runs on
 see the web pages it works on. It is for anyone who is tired of taking screenshots by hand to show the agent
 what went wrong.
 
-<img src="docs/images/screenshots/rbv-render-fetch.png" alt="A terminal on a server: rbv render saves a screenshot of example.com to shot.png, and rbv fetch prints the page's text; beside it, the screenshot that was written" width="100%">
+<img src="docs/images/screenshots/app-home.png" alt="RBV Control on Windows, docked as a narrow panel beside the RBV Browser: the Home page says it is ready when the agent needs it and lists recent activity" width="100%">
 
-Real output: `rbv` on a server, and the picture it wrote. The app is shown in
-[How it works](docs/how-it-works.md#in-the-app).
+The real app on Windows, docked beside its browser (the maintainer's own build, so the agent is named). More views are in
+[How it works](docs/how-it-works.md#in-the-app), and the `rbv` command's real output is in [Install](docs/install.md).
 
 ## What it does
 

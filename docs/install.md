@@ -24,6 +24,10 @@ of the libraries it needs.
 That is already useful on its own: your agent can now look at any page the server can reach. The next two
 sections add your own browser.
 
+<img src="images/screenshots/rbv-render-fetch.png" alt="A terminal on a server: rbv render saves a screenshot of example.com to shot.png, and rbv fetch prints the page's text; beside it, the screenshot that was written" width="100%">
+
+Real output: `rbv` on a server, and the picture it wrote.
+
 ## Install the app
 
 The app, **RBV Control**, is **Windows only** today. Download `RBVControl-<version>.exe` from the
