@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thank you for thinking about this. Read the Status and roadmap section of the README first. Two things will
+        Thank you for thinking about this. Read the Status and roadmap page (docs/roadmap.md) first. Two things will
         not be accepted: stealth or wall evasion, and anything that bypasses or weakens the permission gate (see
         SECURITY.md). Something specific to one site or one setup is usually best as a plugin.
   - type: textarea

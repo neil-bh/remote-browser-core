@@ -28,13 +28,20 @@ server and a browser with its debugging port open. RBV Control does both and ask
 4. In **Settings**, enter the server address (`user@your-server`). The app logs in with an SSH key and cannot
    type a password. If **Test login** fails, add the public key shown there to `~/.ssh/authorized_keys` on the
    server, or use the SSH terminal button once to accept the server's host key.
+
+   <img src="images/screenshots/app-settings.png" alt="RBV Control's Settings page: the access choice Off, Ask first or Always allowed, how long Allow lasts, the server address user@your-server, the SSH key and the browser journey" width="100%">
+
 5. Choose **Ask first** (the default) or **Always allowed**. Turn on *Start with Windows* if you want it always
    ready.
 6. If `%USERPROFILE%\.ssh\config` has a `RemoteForward 9222 ...` line for this server, remove it: it would
    carry the agent straight to the browser, past the permission prompt.
 
 Then ask your agent to look at your browser. On the server, `rbv tunnel status` shows the link and the access
-mode.
+mode. In the app, the Connection page shows each part of the link:
+
+<img src="images/screenshots/app-connection.png" alt="RBV Control's Connection page: the agent can see your browser, with your browser running, the secure tunnel up and the agent's server able to see it" width="100%">
+
+Both pictures show sample data, rendered from the app's interface outside Windows.
 
 ## Without the app
 The link needs two things: a tunnel (step 1) and a browser in debugging mode (step 2). Set up this way there is
