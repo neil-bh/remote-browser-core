@@ -1199,7 +1199,7 @@ function go(name) {
   if (name === "browsers") loadEndpoints(true);
   if (name === "server") setTimeout(() => $("termIn").focus(), 50);
   if (name === "journey") loadJourney();
-  attachWatch();
+  if (name !== "browsers") attachWatch(); // on Tabs, loadEndpoints attaches once the list is fresh: the tab last picked may be gone
 }
 document.querySelectorAll("nav button[data-nav]").forEach((b) => b.addEventListener("click", () => go(b.dataset.nav)));
 document.addEventListener("click", (ev) => {
@@ -1755,8 +1755,16 @@ Events.On("cdp-entry", (ev) => {
   if (logEntries.length > MAX_LINES) logEntries.splice(0, logEntries.length - MAX_LINES);
   renderLog();
 });
+// A tab that was closed ends its stream too. That is not a fault: move to a tab that is open and say nothing.
+async function watchEnded(target, error) {
+  const tabs = (await call("Tabs", selectedEndpoint).catch(() => null)) || [];
+  if (target !== watchTarget) return; // something else is being watched by now
+  if (tabs.some((t) => t.wsUrl === target)) say("The console stream stopped: " + error);
+  else loadTabs(true);
+}
 Events.On("cdp-watch-ended", (ev) => {
-  if (ev.data && ev.data.target === watchTarget) say("The console stream stopped: " + ev.data.error);
+  if (!ev.data || ev.data.target !== watchTarget) return;
+  watchEnded(ev.data.target, ev.data.error);
 });
 
 $("runBtn").addEventListener("click", runScript);
