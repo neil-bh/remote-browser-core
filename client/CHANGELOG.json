@@ -1,6 +1,9 @@
 {
   "app": "rbv",
   "entries": [
+    {"version": "0.1.1", "date": "2026-12-27", "title": "New app icon, and no false error after a tab closes",
+     "notes": ["Tabs: closing a tab no longer leaves \"The console stream stopped\" in the status bar. A stream that really stops is still reported.",
+               "The app icon is now the orange browser window with an eye."]},
     {"version": "0.1.0", "date": "2026-12-23", "title": "First public version",
      "notes": ["The tray app: the RBV Browser, the SSH tunnel to your server, and the permission gate (Off, Ask first, Always).",
                "Activity, journey, live view, tab console and log."]}

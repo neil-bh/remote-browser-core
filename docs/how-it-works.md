@@ -18,7 +18,7 @@ Remote Browser View (RBV) closes that gap with one command, `rbv`:
 | **Make it yours** | Plugins add your own commands, and it works with any agent that can run a shell command. |
 
 **An honest limit.** The live link hands an automated agent a browser. Read [SECURITY.md](../SECURITY.md) before you
-use it. RBV is at version 0.1.0, the app is Windows only today and its builds are unsigned.
+use it. RBV is at version 0.1.1, the app is Windows only today and its builds are unsigned.
 
 ## The two halves
 
