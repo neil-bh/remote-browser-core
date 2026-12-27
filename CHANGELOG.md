@@ -19,6 +19,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow `VERSIO
   contribute to the core while you keep one. The README has a "Make it yours" section that links it.
 
 ### The app (RBV Control)
+- Tabs: closing a tab no longer leaves "The console stream stopped: websocket upgrade refused" in the status bar.
+  The app moves to a tab that is open; the message is kept for a stream that stops while its tab is still there.
 - The app icon is now the orange browser window with an eye, the same mark as the README banner. Sizes from 16
   to 32 px and the tray icon use a simpler picture (the eye alone). The sources are in `client/build/icon/`;
   `client/scripts/make-icons.sh` draws every copy.
