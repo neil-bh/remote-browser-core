@@ -1,8 +1,8 @@
 {
   "app": "rbv-control",
-  "version": "0.1.0",
-  "url": "https://github.com/neil-bh/remote-browser-core/releases/download/v0.1.0/RBVControl-0.1.0.exe",
-  "sha256": "07c7dfbf7395a24f6283d40db98f380f23bc8d9049f46682f03685a3a41e810f",
-  "size": 13432320,
-  "notes_title": "First public version"
+  "version": "0.1.1",
+  "url": "https://github.com/neil-bh/remote-browser-core/releases/download/v0.1.1/RBVControl-0.1.1.exe",
+  "sha256": "9c3ae75bf67c15c96db5ee1824bdf0f21e7d465b99ec29f5bffec6d298bf8995",
+  "size": 13403648,
+  "notes_title": "New app icon, and no false error after a tab closes"
 }
