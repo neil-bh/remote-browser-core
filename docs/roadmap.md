@@ -1,6 +1,6 @@
 # Status and roadmap
 
-Version 0.1.0: young, and honest about it. The commands, exit codes, plugin rule
+Version 0.1.1: young, and honest about it. The commands, exit codes, plugin rule
 and configuration keys may still change before 1.0. Changes are listed in [CHANGELOG.md](../CHANGELOG.md).
 
 Possible later work, not promised, and all of it open to contributors:

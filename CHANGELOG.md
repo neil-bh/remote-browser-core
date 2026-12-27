@@ -5,6 +5,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow `VERSIO
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-27
+
 ### The repository
 - Banner, how-it-works and social artwork in `docs/images/`.
 - Community files: Code of Conduct, SUPPORT, this changelog, issue forms, a pull request template, CODEOWNERS,
